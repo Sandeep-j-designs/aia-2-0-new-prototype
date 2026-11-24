@@ -23,6 +23,7 @@ import { ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable"
 import { Separator } from "@/components/ui/separator"
 import { FieldMarks } from "@/components/form/form-field"
 import { ReadingContext, RecordFormContext } from "@/components/form/reading"
+import { useRecordWave } from "@/components/form/record-form"
 import { WrappedTextField } from "@/components/form/wrapped-text-field"
 import { AdditionalDetailsCard } from "./additional-details-card"
 import { BillDetailsCard } from "./bill-details-card"
@@ -90,20 +91,7 @@ export function PurchaseVoucherForm({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [resetKey])
   const formRef = React.useRef<HTMLFormElement>(null)
-  const wasReading = React.useRef(reading)
-  React.useLayoutEffect(() => {
-    const root = formRef.current
-    if (!embedded || !root || wasReading.current === reading) return
-    wasReading.current = reading
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return
-    timeWave(root)
-    // Set on the DOM, not through state: the wave starts in this frame.
-    delete root.dataset.motion
-    void root.offsetWidth
-    root.dataset.motion = reading ? "out" : "in"
-    const done = window.setTimeout(() => delete root.dataset.motion, 1400)
-    return () => window.clearTimeout(done)
-  }, [reading, embedded])
+  useRecordWave(formRef, reading, embedded)
   const itemLines = useFieldArray({ control: form.control, name: "items" })
   const ledgerLines = useFieldArray({ control: form.control, name: "ledgers" })
   const [fieldConfiguration, setFieldConfiguration] =
@@ -272,38 +260,6 @@ export function PurchaseVoucherForm({
       {dialogs}
     </FormProvider>
   )
-}
-
-const FRAME =
-  "input:not([type=checkbox]):not([type=radio]), textarea, [data-slot=select-trigger], [data-slot=combobox-trigger], [data-slot=popover-trigger], [data-slot=input-group], [data-slot=popover-anchor]"
-const WAVE_MAX_MS = 480
-
-/**
- * Times the Edit wave: each field's delay follows its place on screen, down
- * then across, so the boxes sweep in reading order whatever the layout.
- * Marks each field's outermost bordered control as the frame that draws in.
- */
-function timeWave(root: HTMLElement) {
-  const view = root.querySelector("main")?.getBoundingClientRect()
-  if (!view) return
-  for (const field of root.querySelectorAll<HTMLElement>(
-    "[data-slot=field]"
-  )) {
-    const box = field.getBoundingClientRect()
-    const onScreen = box.bottom > view.top && box.top < view.bottom
-    const delay = onScreen
-      ? Math.min(
-          ((box.top - view.top) + (box.left - view.left) * 0.4) * 0.75,
-          WAVE_MAX_MS
-        )
-      : WAVE_MAX_MS
-    field.style.setProperty("--record-delay", `${Math.max(0, Math.round(delay))}ms`)
-    if (field.querySelector("[data-record-frame]")) continue
-    const frame = Array.from(field.querySelectorAll<HTMLElement>(FRAME)).find(
-      (el) => parseFloat(getComputedStyle(el).borderTopWidth) > 0
-    )
-    frame?.setAttribute("data-record-frame", "")
-  }
 }
 
 /** Laid out against its own width, so it reads the same beside a document. */

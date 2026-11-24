@@ -61,6 +61,8 @@ import {
   rowsEnter,
   useBriefLoading,
 } from "@/components/purchases/list-tabs"
+import { RecordLayout } from "@/components/record/record-panel"
+import { OrderRecordPanel } from "./order-view"
 import { useSalesOrders } from "./orders-provider"
 import { ProgressCell, StatusCell } from "./statuses"
 
@@ -74,6 +76,13 @@ export function OrdersPage() {
     ? (params.get("tab") as OrderTab)
     : "all"
   const [tab, setTab] = React.useState<OrderTab>(initialTab)
+  // The order open in the record panel beside the list, from ?id=.
+  const [openId, setOpenId] = React.useState<string | null>(params.get("id"))
+  const [expanded, setExpanded] = React.useState(false)
+  // Bumped by a row's Edit (or ?edit=1): the panel opens editing.
+  const [editRequest, setEditRequest] = React.useState(() =>
+    params.get("edit") === "1" ? 1 : 0
+  )
   const [query, setQuery] = React.useState("")
   const [filters, setFilters] = React.useState<Filters>(NO_FILTERS)
   const [sort, setSort] = React.useState<OrderSort>(null)
@@ -121,6 +130,9 @@ export function OrdersPage() {
   const current = Math.min(page, pages - 1)
   const pageRows = rows.slice(current * pageSize, (current + 1) * pageSize)
   const filtered = query.trim() !== "" || filters !== NO_FILTERS
+  const openOrder = openId ? store.get(openId) : undefined
+  // Drafts open in their form; every other order reads in the panel.
+  const recordOrder = openOrder?.state !== "draft" ? openOrder : undefined
   const selectedOrders = store.orders.filter((so) => selected.has(so.id))
   const allDrafts =
     selectedOrders.length > 0 &&
@@ -129,6 +141,8 @@ export function OrdersPage() {
 
   function changeTab(next: OrderTab) {
     setTab(next)
+    setOpenId(null)
+    setExpanded(false)
     setPage(0)
     setSelected(new Set())
     scroller.current?.scrollTo({ top: 0, left: 0 })
@@ -154,7 +168,33 @@ export function OrdersPage() {
     setPage(0)
   }
 
-  const open = (so: SalesOrder) => router.push(`/sales-orders/${so.id}`)
+  function open(so: SalesOrder) {
+    // A draft opens in its form; any other order beside the list.
+    if (so.state === "draft") router.push(`/sales-orders/${so.id}`)
+    else showRecord(so.id)
+  }
+
+  function showRecord(id: string | null) {
+    setOpenId(id)
+    if (!id) setExpanded(false)
+    const base = tab === "all" ? "/sales-orders" : `/sales-orders?tab=${tab}`
+    window.history.replaceState(
+      null,
+      "",
+      id ? `${base}${tab === "all" ? "?" : "&"}id=${id}` : base
+    )
+  }
+
+  // A link to an order that isn't here: say so and drop it from the address.
+  React.useEffect(() => {
+    if (!openId || recordOrder) return
+    if (!openOrder)
+      toast("That order isn't in Sales Orders any more", {
+        description: "It may have been a draft that was deleted.",
+      })
+    showRecord(null)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openId])
 
   async function sync(list: SalesOrder[]) {
     const sending = list.filter((so) => so.state !== "draft")
@@ -206,7 +246,10 @@ export function OrdersPage() {
         ? [
             {
               label: "Edit",
-              onSelect: () => router.push(`/sales-orders/${so.id}?edit=1`),
+              onSelect: () => {
+                showRecord(so.id)
+                setEditRequest((n) => n + 1)
+              },
             },
           ]
         : []),
@@ -283,202 +326,222 @@ export function OrdersPage() {
 
   return (
     <>
-      <div className="relative flex min-h-0 flex-1 flex-col">
-        {/* The page scrolls as one: title, tabs and toolbar scroll away and
+      <RecordLayout
+        open={Boolean(recordOrder)}
+        panel={
+          recordOrder && (
+            <OrderRecordPanel
+              so={recordOrder}
+              rows={rows}
+              onOpen={(so) => open(so)}
+              onClose={() => showRecord(null)}
+              expanded={expanded}
+              onExpandedChange={setExpanded}
+              editRequest={editRequest}
+            />
+          )
+        }
+      >
+        <div className="relative flex min-h-0 flex-1 flex-col">
+          {/* The page scrolls as one: title, tabs and toolbar scroll away and
             the table header sticks at the top (tables standard). */}
-        <div
-          ref={scrollerRef}
-          className="min-h-0 flex-1 overflow-auto overscroll-none"
-        >
-          {/* Pinned sideways, so a wide table slides under it alone. */}
-          <div className="sticky left-0">
-            <div className="flex shrink-0 flex-col gap-3 px-6 py-4">
-              <div className="flex items-center justify-between">
-                <h1 className="text-heading-medium text-foreground">
-                  Sales Orders
-                </h1>
-                <Button asChild>
-                  <Link href="/sales-orders/new">
-                    <PlusIcon />
-                    Create sales order
-                  </Link>
-                </Button>
-              </div>
-
-              <ListTabs
-                label="Purchase orders"
-                tabs={ORDER_TABS}
-                value={tab}
-                counts={Object.fromEntries(
-                  ORDER_TABS.map((t) => [
-                    t.value,
-                    store.orders.filter(inTab(t.value)).length,
-                  ])
-                )}
-                onChange={changeTab}
-              />
-
-              <div className="flex min-w-0 items-center gap-3">
-                <label className="flex h-8 w-[198px] shrink-0 items-center gap-2 rounded-md border border-input bg-(--aia-background-input) px-2 focus-within:border-ring focus-within:shadow-focus-field">
-                  <SearchIcon className="size-4 shrink-0 text-icon" />
-                  <input
-                    ref={searchRef}
-                    type="search"
-                    placeholder="Search..."
-                    aria-label="Search orders by SO no., customer or customer PO no."
-                    value={query}
-                    onChange={(event) => {
-                      setQuery(event.target.value)
-                      setPage(0)
-                    }}
-                    onKeyDown={(event) => {
-                      if (event.key === "Escape") {
-                        setQuery("")
-                        event.currentTarget.blur()
-                      }
-                    }}
-                    className="min-w-0 flex-1 bg-transparent text-body-medium outline-none placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:hidden"
-                  />
-                  <kbd className="flex size-5 items-center justify-center rounded-sm bg-(--aia-background-neutral)">
-                    <SlashIcon className="size-3 text-icon" />
-                  </kbd>
-                </label>
-                <span aria-hidden className="h-6 w-px shrink-0 bg-border" />
-                {(["customer", "amount"] as const).map((id) => (
-                  <FilterChip
-                    key={id}
-                    id={id}
-                    filters={filters}
-                    onChange={(next) => {
-                      setFilters(next)
-                      setPage(0)
-                    }}
-                  />
-                ))}
-                {filtered && (
-                  <Button
-                    variant="ghost"
-                    type="button"
-                    className="px-2"
-                    onClick={resetFilters}
-                  >
-                    Reset filters
+          <div
+            ref={scrollerRef}
+            className="min-h-0 flex-1 overflow-auto overscroll-none"
+          >
+            {/* Pinned sideways, so a wide table slides under it alone. */}
+            <div className="sticky left-0">
+              <div className="flex shrink-0 flex-col gap-3 px-6 py-4">
+                <div className="flex items-center justify-between">
+                  <h1 className="text-heading-medium text-foreground">
+                    Sales Orders
+                  </h1>
+                  <Button asChild>
+                    <Link href="/sales-orders/new">
+                      <PlusIcon />
+                      Create sales order
+                    </Link>
                   </Button>
-                )}
+                </div>
+
+                <ListTabs
+                  label="Purchase orders"
+                  tabs={ORDER_TABS}
+                  value={tab}
+                  counts={Object.fromEntries(
+                    ORDER_TABS.map((t) => [
+                      t.value,
+                      store.orders.filter(inTab(t.value)).length,
+                    ])
+                  )}
+                  onChange={changeTab}
+                />
+
+                <div className="flex min-w-0 items-center gap-3">
+                  <label className="flex h-8 w-[198px] shrink-0 items-center gap-2 rounded-md border border-input bg-(--aia-background-input) px-2 focus-within:border-ring focus-within:shadow-focus-field">
+                    <SearchIcon className="size-4 shrink-0 text-icon" />
+                    <input
+                      ref={searchRef}
+                      type="search"
+                      placeholder="Search..."
+                      aria-label="Search orders by SO no., customer or customer PO no."
+                      value={query}
+                      onChange={(event) => {
+                        setQuery(event.target.value)
+                        setPage(0)
+                      }}
+                      onKeyDown={(event) => {
+                        if (event.key === "Escape") {
+                          setQuery("")
+                          event.currentTarget.blur()
+                        }
+                      }}
+                      className="min-w-0 flex-1 bg-transparent text-body-medium outline-none placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:hidden"
+                    />
+                    <kbd className="flex size-5 items-center justify-center rounded-sm bg-(--aia-background-neutral)">
+                      <SlashIcon className="size-3 text-icon" />
+                    </kbd>
+                  </label>
+                  <span aria-hidden className="h-6 w-px shrink-0 bg-border" />
+                  {(["customer", "amount"] as const).map((id) => (
+                    <FilterChip
+                      key={id}
+                      id={id}
+                      filters={filters}
+                      onChange={(next) => {
+                        setFilters(next)
+                        setPage(0)
+                      }}
+                    />
+                  ))}
+                  {filtered && (
+                    <Button
+                      variant="ghost"
+                      type="button"
+                      className="px-2"
+                      onClick={resetFilters}
+                    >
+                      Reset filters
+                    </Button>
+                  )}
+                </div>
               </div>
             </div>
-          </div>
-          <table
-            className="table-fixed border-separate border-spacing-0 bg-background"
-            style={{ width: tableWidth(shownIds, sizing.widths) }}
-          >
-            <colgroup>
-              <col style={{ width: SELECT_WIDTH }} />
-              {ORDER_COLUMNS.map((column) => (
-                <col
-                  key={column.id}
-                  style={{ width: sizing.widths[column.id] }}
-                />
-              ))}
-              <col style={{ width: ACTIONS_WIDTH }} />
-            </colgroup>
-            <thead className="sticky top-0 z-(--aia-layer-sticky)">
-              <tr className="h-row-header bg-table-header">
-                <SelectAllCell
-                  ids={pageRows.map((so) => so.id)}
-                  selected={selected}
-                  onChange={select}
-                />
-                {ORDER_COLUMNS.map((column, index) => (
-                  <HeaderCell
+            <table
+              className="table-fixed border-separate border-spacing-0 bg-background"
+              style={{ width: tableWidth(shownIds, sizing.widths) }}
+            >
+              <colgroup>
+                <col style={{ width: SELECT_WIDTH }} />
+                {ORDER_COLUMNS.map((column) => (
+                  <col
                     key={column.id}
-                    label={column.label}
-                    resize={sizing.handle(column.id, index)}
-                    align={column.align}
-                    sortId={column.id}
-                    sort={sort}
-                    onSort={
-                      column.sortable
-                        ? () => {
-                            setSort(nextOrderSort(sort, column.id))
-                            setPage(0)
-                          }
-                        : undefined
-                    }
-                    filter={column.filter}
-                    filters={filters}
-                    onFiltersChange={(next) => {
-                      setFilters(next)
-                      setPage(0)
-                    }}
+                    style={{ width: sizing.widths[column.id] }}
                   />
                 ))}
-                <ActionsHeader />
-              </tr>
-            </thead>
-            {loading ? (
-              <tbody>
-                <SkeletonRows
-                  columns={ORDER_COLUMNS.length}
-                  align={ORDER_COLUMNS.map((column) => column.align)}
-                />
-              </tbody>
-            ) : (
-              <tbody className={rowsEnter}>
-                {pageRows.map((so) => (
-                  <OrderRow
-                    key={so.id}
-                    so={so}
-                    selected={selected.has(so.id)}
-                    onSelect={(on) => select([so.id], on)}
-                    onOpen={() => open(so)}
-                    actions={actionsFor(so)}
+                <col style={{ width: ACTIONS_WIDTH }} />
+              </colgroup>
+              <thead className="sticky top-0 z-(--aia-layer-sticky)">
+                <tr className="h-row-header bg-table-header">
+                  <SelectAllCell
+                    ids={pageRows.map((so) => so.id)}
+                    selected={selected}
+                    onChange={select}
                   />
-                ))}
-                {pageRows.length === 0 && (
-                  <tr>
-                    <td colSpan={ORDER_COLUMNS.length + 2} className="h-80">
-                      {empty}
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            )}
-          </table>
+                  {ORDER_COLUMNS.map((column, index) => (
+                    <HeaderCell
+                      key={column.id}
+                      label={column.label}
+                      resize={sizing.handle(column.id, index)}
+                      align={column.align}
+                      sortId={column.id}
+                      sort={sort}
+                      onSort={
+                        column.sortable
+                          ? () => {
+                              setSort(nextOrderSort(sort, column.id))
+                              setPage(0)
+                            }
+                          : undefined
+                      }
+                      filter={column.filter}
+                      filters={filters}
+                      onFiltersChange={(next) => {
+                        setFilters(next)
+                        setPage(0)
+                      }}
+                    />
+                  ))}
+                  <ActionsHeader />
+                </tr>
+              </thead>
+              {loading ? (
+                <tbody>
+                  <SkeletonRows
+                    columns={ORDER_COLUMNS.length}
+                    align={ORDER_COLUMNS.map((column) => column.align)}
+                  />
+                </tbody>
+              ) : (
+                <tbody className={rowsEnter}>
+                  {pageRows.map((so) => (
+                    <OrderRow
+                      key={so.id}
+                      so={so}
+                      selected={selected.has(so.id)}
+                      onSelect={(on) => select([so.id], on)}
+                      active={so.id === recordOrder?.id}
+                      onOpen={() => open(so)}
+                      actions={actionsFor(so)}
+                    />
+                  ))}
+                  {pageRows.length === 0 && (
+                    <tr>
+                      <td colSpan={ORDER_COLUMNS.length + 2} className="h-80">
+                        {empty}
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              )}
+            </table>
+          </div>
+          {selectedOrders.length > 0 && (
+            <BulkActionBar
+              label="Selected orders"
+              selectedCount={selectedOrders.length}
+              actions={
+                syncable.length > 0
+                  ? [
+                      {
+                        label: "Sync to Tally",
+                        onClick: () => sync(syncable),
+                        variant: "primary" as const,
+                      },
+                    ]
+                  : []
+              }
+              deleteLabel={`Delete ${selectedOrders.length} selected`}
+              // Only drafts can go; a sent order is cancelled instead.
+              onDelete={
+                allDrafts ? () => setDeleting(selectedOrders) : undefined
+              }
+              onClearSelection={() => setSelected(new Set())}
+            />
+          )}
         </div>
-        {selectedOrders.length > 0 && (
-          <BulkActionBar
-            label="Selected orders"
-            selectedCount={selectedOrders.length}
-            actions={
-              syncable.length > 0
-                ? [
-                    {
-                      label: "Sync to Tally",
-                      onClick: () => sync(syncable),
-                      variant: "primary" as const,
-                    },
-                  ]
-                : []
-            }
-            deleteLabel={`Delete ${selectedOrders.length} selected`}
-            // Only drafts can go; a sent order is cancelled instead.
-            onDelete={allDrafts ? () => setDeleting(selectedOrders) : undefined}
-            onClearSelection={() => setSelected(new Set())}
-          />
-        )}
-      </div>
-      <Pager
-        page={current}
-        pages={pages}
-        pageSize={pageSize}
-        total={rows.length}
-        onPage={setPage}
-        onPageSize={(size) => {
-          setPageSize(size)
-          setPage(0)
-        }}
-      />
+        <Pager
+          page={current}
+          pages={pages}
+          pageSize={pageSize}
+          total={rows.length}
+          onPage={setPage}
+          onPageSize={(size) => {
+            setPageSize(size)
+            setPage(0)
+          }}
+        />
+      </RecordLayout>
 
       <DeleteOrdersDialog
         names={deleting?.map((so) => so.soNo) ?? null}
@@ -532,12 +595,15 @@ const date = (value?: Date) => (value ? format(value, "dd-MM-yyyy") : "—")
 function OrderRow({
   so,
   selected,
+  active,
   onSelect,
   onOpen,
   actions,
 }: {
   so: SalesOrder
   selected: boolean
+  /** Open in the record panel: lit, with the brand edge. */
+  active: boolean
   onSelect: (on: boolean) => void
   onOpen: () => void
   actions: RowAction[]
@@ -547,10 +613,14 @@ function OrderRow({
   const dispatched = progressOf(so, "dispatched")
   const invoiced = progressOf(so, "invoiced")
   const late = isLate(so)
-  const background = rowBackground({ selected, openable: true })
+  const background = rowBackground({
+    selected: selected || active,
+    openable: true,
+  })
 
   return (
     <tr
+      aria-current={active || undefined}
       className={cn(
         "group/row h-row cursor-pointer text-body-medium",
         background
@@ -561,7 +631,11 @@ function OrderRow({
         label={`Select ${so.soNo}`}
         checked={selected}
         onChange={onSelect}
-        className={background}
+        // The open row's brand edge, as All bills marks it.
+        className={cn(
+          background,
+          active && "shadow-[inset_3px_0_0_var(--color-primary)]"
+        )}
       />
       <td className={cn(cell, "truncate")}>
         <button

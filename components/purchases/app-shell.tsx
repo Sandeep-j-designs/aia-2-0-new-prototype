@@ -29,11 +29,9 @@ import {
   TvMinimalPlayIcon,
   type IconComponent,
 } from "@/components/icons"
-import {
-  Popover,
-  PopoverAnchor,
-  PopoverContent,
-} from "@/components/ui/popover"
+import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover"
+import { NeoLauncher } from "@/components/neo/launcher"
+import { NeoChat } from "@/components/neo/icons"
 import { SyncButton } from "./sync-button"
 
 /**
@@ -87,6 +85,7 @@ function TopBar() {
         <div className="dark contents">
           <span aria-hidden className="h-5 w-px bg-border" />
           <SyncButton />
+          <NeoLauncher />
           <button
             type="button"
             className="flex h-8 items-center gap-2 rounded-md px-control-inline text-label-medium text-label outline-none hover:bg-hover focus-visible:shadow-focus-ring"
@@ -123,6 +122,7 @@ type NavEntry = NavLink & {
 const NAV: NavEntry[] = [
   { label: "Dashboard", icon: OverviewIcon },
   { label: "Voucher Desk", icon: DocumentInboxIcon, badge: "New" },
+  { label: "Neo", icon: NeoChat, href: "/neo" },
   {
     label: "Payables",
     icon: PayablesIcon,
@@ -187,11 +187,14 @@ function Sidebar() {
   // The module the page belongs to: /purchase-orders/new is Purchase Orders.
   const current = "/" + (usePathname().split("/")[1] ?? "")
   // Collapsed, the sidebar is a rail of icons; the choice sticks across pages.
-  const collapsed = React.useSyncExternalStore(
+  const stored = React.useSyncExternalStore(
     subscribeCollapsed,
     readCollapsed,
     () => false
   )
+  // Neo's page has its own column (chats), so the app's folds to a rail
+  // there, as in the source prototype.
+  const collapsed = stored || current === "/neo"
   const toggleCollapsed = () => writeCollapsed(!collapsed)
   // The group holding the current page starts open.
   const [open, setOpen] = React.useState<Set<string>>(
@@ -561,7 +564,7 @@ function RailGroup({
         row={(item) => {
           const selected = item.href !== undefined && item.href === current
           const className = cn(
-            "flex h-9 w-full items-center rounded-md pr-2 pl-4 text-left outline-none transition-colors duration-(--aia-motion-duration-short) focus-visible:shadow-focus-ring",
+            "flex h-9 w-full items-center rounded-md pr-2 pl-4 text-left transition-colors duration-(--aia-motion-duration-short) outline-none focus-visible:shadow-focus-ring",
             selected
               ? "text-body-medium-strong text-primary"
               : "text-body-medium text-label hover:text-foreground"

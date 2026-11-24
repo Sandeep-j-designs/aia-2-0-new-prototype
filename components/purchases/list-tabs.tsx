@@ -69,7 +69,10 @@ export function ListTabs<T extends string>({
     <div
       role="tablist"
       aria-label={label}
-      className="flex items-end gap-6 border-b"
+      // Too many tabs for a narrowed list (record panel open) scroll
+      // sideways rather than wrap; the rule is a shadow so the scroll box
+      // doesn't clip the underline sitting on it.
+      className="flex items-end gap-6 overflow-x-auto shadow-[inset_0_-1px_0_var(--border)] [scrollbar-width:none]"
     >
       {tabs.map((item, index) => {
         const active = item.value === shown
@@ -87,7 +90,7 @@ export function ListTabs<T extends string>({
             onClick={() => choose(item.value)}
             onKeyDown={(event) => onKeyDown(event, index)}
             className={cn(
-              "relative flex h-10 items-center gap-1.5 text-label-medium transition-colors duration-(--aia-motion-duration-short) outline-none focus-visible:shadow-focus-ring",
+              "relative flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap text-label-medium transition-colors duration-(--aia-motion-duration-short) outline-none focus-visible:shadow-focus-ring",
               active ? "text-foreground" : "text-label hover:text-foreground"
             )}
           >
@@ -101,7 +104,7 @@ export function ListTabs<T extends string>({
               <motion.span
                 aria-hidden
                 layoutId={`${id}-underline`}
-                className="absolute inset-x-0 -bottom-px h-0.5 bg-(--aia-border-selected)"
+                className="absolute inset-x-0 bottom-0 h-0.5 bg-(--aia-border-selected)"
                 transition={reduce ? { duration: 0 } : SPRING}
               />
             )}

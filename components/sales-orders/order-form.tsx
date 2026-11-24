@@ -34,6 +34,7 @@ import { Separator } from "@/components/ui/separator"
 import { ComboboxField } from "@/components/form/combobox-field"
 import { DateField } from "@/components/form/date-field"
 import { FieldMarks } from "@/components/form/form-field"
+import { RecordForm } from "@/components/form/record-form"
 import { SelectField } from "@/components/form/select-field"
 import { TextareaField } from "@/components/form/textarea-field"
 import { TextField } from "@/components/form/text-field"
@@ -59,8 +60,26 @@ export function SalesOrderFormScreen({
   onSubmit,
   onSaveDraft,
   banner,
+  embedded = false,
+  reading = false,
+  formId,
+  intro,
+  resetKey,
+  after,
   ...header
-}: Omit<VoucherHeaderProps, "children" | "secondaryAction"> & {
+}: Partial<Omit<VoucherHeaderProps, "children" | "secondaryAction">> & {
+  /** Inside a list's record panel: no page header. */
+  embedded?: boolean
+  /** Read the order through its own form, controls flattened to text. */
+  reading?: boolean
+  /** Lets the panel's Save submit it. */
+  formId?: string
+  /** The record panel's title, over the form. */
+  intro?: React.ReactNode
+  /** Changes when the panel cancels an edit: the values go back in place. */
+  resetKey?: number
+  /** Under the form, in the same scroll: progress, linked documents. */
+  after?: React.ReactNode
   defaultValues?: DefaultValues<SalesOrderForm>
   /** DEV: POST the order, without blank lines. */
   onSubmit: (order: SalesOrderForm) => void
@@ -72,6 +91,12 @@ export function SalesOrderFormScreen({
     resolver: zodResolver(salesOrderSchema),
     defaultValues: { ...emptySalesOrder, ...defaultValues },
   })
+  // Cancel puts the stored values back without remounting, so the fields
+  // fade back to reading instead of snapping.
+  React.useEffect(() => {
+    if (resetKey) form.reset({ ...emptySalesOrder, ...defaultValues })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [resetKey])
   // The line tables are the bill's; they read the same `items` and
   // `ledgers` shapes from whichever form they're in.
   const itemLines = useFieldArray({ control: form.control, name: "items" })
@@ -95,7 +120,9 @@ export function SalesOrderFormScreen({
   function saveDraft() {
     const values = form.getValues()
     if (!values.customerId) {
-      form.setError("customerId", { message: "Pick the customer to save a draft" })
+      form.setError("customerId", {
+        message: "Pick the customer to save a draft",
+      })
       toast.error("Pick the customer to save a draft")
       return
     }
@@ -105,7 +132,10 @@ export function SalesOrderFormScreen({
   return (
     <FormProvider {...form}>
       <FieldMarks mode="optional">
-        <form
+        <RecordForm
+          embedded={embedded}
+          reading={reading}
+          id={formId}
           noValidate
           onSubmit={form.handleSubmit(
             (order) => onSubmit(withoutBlankLines(order)),
@@ -113,22 +143,27 @@ export function SalesOrderFormScreen({
               toast.error(`${countErrors(errors)} fields need attention`)
           )}
           onKeyDown={onKeyDown}
-          className="flex h-svh flex-col"
+          className={
+            embedded ? "flex h-full min-h-0 flex-col" : "flex h-svh flex-col"
+          }
         >
-          <VoucherHeader
-            backHref="/sales-orders"
-            backLabel="Back to Sales Orders"
-            {...header}
-            secondaryAction={
-              onSaveDraft && (
-                <Button type="button" variant="secondary" onClick={saveDraft}>
-                  Save as draft
-                </Button>
-              )
-            }
-          />
+          {!embedded && (
+            <VoucherHeader
+              backHref="/sales-orders"
+              backLabel="Back to Sales Orders"
+              {...(header as VoucherHeaderProps)}
+              secondaryAction={
+                onSaveDraft && (
+                  <Button type="button" variant="secondary" onClick={saveDraft}>
+                    Save as draft
+                  </Button>
+                )
+              }
+            />
+          )}
           <main className="@container relative h-full min-h-0 flex-1 overflow-y-auto bg-background">
             <div className="flex flex-col gap-6 px-8 pt-6 pb-20">
+              {intro}
               {banner}
               <OrderDetailsCard />
               <ItemDetailsCard
@@ -168,9 +203,10 @@ export function SalesOrderFormScreen({
                 </div>
                 <OrderValueCard />
               </div>
+              {after}
             </div>
           </main>
-        </form>
+        </RecordForm>
       </FieldMarks>
     </FormProvider>
   )
@@ -199,7 +235,7 @@ function OrderDetailsCard() {
         <CardTitle>Order Details</CardTitle>
       </CardHeader>
       <CardContent className="flex flex-col gap-6">
-        <FieldGroup className="grid gap-x-5 gap-y-4 @2xl:grid-cols-4">
+        <FieldGroup className="grid gap-x-5 gap-y-4 @md:grid-cols-2 @2xl:grid-cols-4">
           <SelectField
             control={control}
             name="branchId"
@@ -256,7 +292,7 @@ function OrderDetailsCard() {
         <h3 className="-mb-2 text-heading-xsmall text-heading">
           Customer Details
         </h3>
-        <FieldGroup className="grid gap-x-5 gap-y-4 @2xl:grid-cols-4">
+        <FieldGroup className="grid gap-x-5 gap-y-4 @md:grid-cols-2 @2xl:grid-cols-4">
           <ComboboxField
             control={control}
             name="customerId"

@@ -7,14 +7,11 @@ import { toast } from "sonner"
 
 import { TODAY } from "@/lib/purchases/bills"
 import {
-  editIssues,
-  hasActivity,
   nextPoNumber,
   STANDARD_TERMS,
   type PurchaseOrder,
 } from "@/lib/purchase-orders/orders"
 import type { PurchaseOrderForm } from "@/lib/purchase-orders/schema"
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import {
   Empty,
@@ -23,10 +20,8 @@ import {
   EmptyHeader,
   EmptyTitle,
 } from "@/components/ui/empty"
-import { TriangleAlertIcon } from "@/components/icons"
 import { MastersProvider } from "@/components/purchase-voucher/masters-provider"
 import { PurchaseOrderFormScreen } from "./order-form"
-import { OrderView } from "./order-view"
 import { useOrders } from "./orders-provider"
 import { useCan } from "@/components/rbac/role-provider"
 
@@ -50,7 +45,7 @@ export function NewOrderScreen() {
   })
 
   function done(po: PurchaseOrder) {
-    router.push(`/purchase-orders/${po.id}`)
+    router.push(`/purchase-orders?id=${po.id}`)
   }
 
   if (!mayEdit) return <NotAllowed what="raise purchase orders" />
@@ -82,8 +77,8 @@ export function NewOrderScreen() {
 }
 
 /**
- * One order. A draft opens in the form; an open order shows its page and
- * goes to the form on Edit (?edit=1); closed and cancelled ones are read-only.
+ * One order's own page: a draft, in its form. Every other order reads in
+ * the record panel beside Purchase Orders (order-view), and edits there.
  */
 export function OrderScreen({ id }: { id: string }) {
   const router = useRouter()
@@ -113,84 +108,62 @@ export function OrderScreen({ id }: { id: string }) {
       </Empty>
     )
 
-  const editing =
-    mayEdit &&
-    (po.state === "draft" || (po.state === "open" && params.get("edit") === "1"))
-  if (!editing) return <OrderView po={po} />
+  // Only a draft opens on its own page; every other order reads in the
+  // record panel beside Purchase Orders, and an old link goes there.
+  if (!(mayEdit && po.state === "draft"))
+    return <ToRecord id={po.id} edit={params.get("edit") === "1"} />
 
-  const draft = po.state === "draft"
   return (
     <MastersProvider>
       <PurchaseOrderFormScreen
         key={po.id}
-        title={draft ? "Draft Purchase Order" : "Edit Purchase Order"}
+        title="Draft Purchase Order"
         detail={po.poNo}
         defaultValues={po.order}
-        backHref={
-          draft ? "/purchase-orders?tab=draft" : `/purchase-orders/${po.id}`
-        }
-        backLabel={draft ? "Back to Purchase Orders" : `Back to ${po.poNo}`}
-        deleteTitle={
-          draft ? `Delete draft ${po.poNo}?` : "Discard your changes?"
-        }
-        deleteDescription={
-          draft
-            ? "It's removed from Purchase Orders. This can't be undone."
-            : "The order stays as it was before you started editing."
-        }
+        backHref="/purchase-orders?tab=draft"
+        backLabel="Back to Purchase Orders"
+        deleteTitle={`Delete draft ${po.poNo}?`}
+        deleteDescription="It's removed from Purchase Orders. This can't be undone."
         onDelete={() => {
-          if (!draft) return router.push(`/purchase-orders/${po.id}`)
           setFrozen(po)
           store.remove([po.id])
           toast(`Deleted ${po.poNo}`, { closeButton: true })
           router.push("/purchase-orders?tab=draft")
         }}
-        submitLabel={draft ? "Raise order" : "Save changes"}
-        checkLines={draft ? undefined : (order) => editIssues(po, store.links, order)}
-        banner={
-          !draft && hasActivity(po, store.links) ? (
-            <Alert variant="warning">
-              <TriangleAlertIcon />
-              <AlertTitle>
-                Goods have already come in against this order
-              </AlertTitle>
-              <AlertDescription>
-                Keep the lines that were received or billed. Changing their item
-                or cutting the quantity below what&apos;s arrived breaks the
-                match with those receipt notes and bills.
-              </AlertDescription>
-            </Alert>
-          ) : undefined
-        }
+        submitLabel="Raise order"
         onSubmit={(order) => {
           store.save(po.id, order, "open")
-          toast.success(
-            draft ? `${order.poNo} raised` : `${order.poNo} saved`,
-            {
-              description:
-                po.syncStatus === "synced" || draft
-                  ? "Sync it to Tally to update the order there."
-                  : undefined,
-            }
-          )
-          router.push(`/purchase-orders/${po.id}`)
+          toast.success(`${order.poNo} raised`, {
+            description: "Sync it to Tally to update the order there.",
+          })
+          router.push(`/purchase-orders?id=${po.id}`)
         }}
-        onSaveDraft={
-          draft
-            ? (order) => {
-                store.save(po.id, order, "draft")
-                toast(`${order.poNo} saved`)
-                router.push("/purchase-orders?tab=draft")
-              }
-            : undefined
-        }
+        onSaveDraft={(order) => {
+          store.save(po.id, order, "draft")
+          toast(`${order.poNo} saved`)
+          router.push("/purchase-orders?tab=draft")
+        }}
       />
     </MastersProvider>
   )
 }
 
+function ToRecord({ id, edit }: { id: string; edit: boolean }) {
+  const router = useRouter()
+  React.useEffect(() => {
+    router.replace(`/purchase-orders?id=${id}${edit ? "&edit=1" : ""}`)
+  }, [router, id, edit])
+  return null
+}
+
 /** A role that can't do this here (P2P PRD RBAC). */
-export function NotAllowed({ what, back = "/purchase-orders" }: { what: string; back?: string }) {
+export function NotAllowed({
+  what,
+  back = "/purchase-orders",
+}: {
+  what: string
+  back?: string
+}) {
   return (
     <Empty className="h-svh">
       <EmptyHeader>

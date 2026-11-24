@@ -1,0 +1,479 @@
+/*
+ * Neo, the chat assistant (ported 24 Nov 2026 from aia-neo-shadcn's
+ * styles/neo-workspace.css). Same motion and reading rules as the source;
+ * every colour is a Foundations token, so Neo sits in this prototype's look.
+ */
+
+.neo-panel {
+  isolation: isolate;
+}
+.neo-panel button {
+  overflow-wrap: anywhere;
+}
+
+/* Toasts keep clear of the docked panel on wide screens. */
+@media (min-width: 1440px) {
+  html[data-neo-open] [data-sonner-toaster][data-x-position="right"] {
+    right: calc(var(--neo-w, 24rem) + var(--offset-right, 24px)) !important;
+  }
+}
+html[data-neo-open] [data-sonner-toaster][data-y-position="bottom"] {
+  bottom: 160px;
+}
+@media (min-width: 1440px) {
+  html[data-neo-open] [data-sonner-toaster][data-y-position="bottom"] {
+    bottom: var(--offset-bottom, 24px);
+  }
+}
+
+/* Neo's words. Markdown with GitHub tables, in the UI face. */
+.neo-prose {
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--aia-text);
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.neo-prose > :first-child {
+  margin-top: 0;
+}
+.neo-prose > :last-child {
+  margin-bottom: 0;
+}
+.neo-prose p,
+.neo-prose ul,
+.neo-prose ol,
+.neo-prose blockquote {
+  margin: 0 0 0.85em;
+}
+.neo-prose strong {
+  font-weight: 600;
+  color: var(--aia-text);
+}
+.neo-prose em {
+  font-style: italic;
+}
+.neo-prose h1,
+.neo-prose h2,
+.neo-prose h3,
+.neo-prose h4 {
+  font-weight: 600;
+  color: var(--aia-text);
+  margin: 1.4em 0 0.5em;
+}
+.neo-prose h1,
+.neo-prose h2 {
+  font-size: 16px;
+  line-height: 24px;
+}
+.neo-prose h3,
+.neo-prose h4 {
+  font-size: 14px;
+  line-height: 20px;
+}
+.neo-prose ul,
+.neo-prose ol {
+  padding-left: 1.4em;
+}
+.neo-prose ul {
+  list-style: disc;
+}
+.neo-prose ol {
+  list-style: decimal;
+}
+.neo-prose li {
+  margin: 0.1em 0;
+  padding-left: 0.2em;
+}
+.neo-prose li::marker {
+  color: var(--aia-text-subtlest);
+}
+.neo-prose a:not(.neo-cite) {
+  color: var(--aia-text-brand);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  text-decoration-thickness: 1px;
+}
+.neo-prose code {
+  font-family: var(--font-mono);
+  font-size: 0.82em;
+  background: var(--aia-background-neutral);
+  border-radius: var(--aia-radius-xsmall);
+  padding: 0.1em 0.35em;
+}
+.neo-prose blockquote {
+  border-left: 2px solid var(--aia-border-control);
+  padding-left: 1em;
+  color: var(--aia-text-subtle);
+}
+.neo-prose hr {
+  border: 0;
+  border-top: 1px solid var(--aia-border);
+  margin: 1.5em 0;
+}
+
+/* Tables in an answer: figures right-aligned, rows ruled, the table header
+   tint from Foundations. */
+.neo-prose .neo-table table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+  line-height: 18px;
+}
+.neo-prose .neo-table th {
+  background: var(--aia-background-table-header);
+  color: var(--aia-text-subtle);
+  font-weight: 600;
+  text-align: left;
+  white-space: nowrap;
+}
+.neo-prose .neo-table th,
+.neo-prose .neo-table td {
+  padding: 7px 10px;
+  border-bottom: 1px solid var(--aia-border);
+}
+.neo-prose .neo-table td {
+  overflow-wrap: normal;
+  word-break: normal;
+}
+.neo-prose .neo-table td:first-child,
+.neo-prose .neo-table td:last-child[data-num] {
+  white-space: nowrap;
+}
+.neo-prose .neo-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+.neo-prose .neo-table [data-num] {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Working: the mark breathes, the status line shimmers. */
+@keyframes neo-breathe {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(0.86);
+    opacity: 0.7;
+  }
+}
+.neo-breathe {
+  animation: neo-breathe 1.6s ease-in-out infinite;
+  transform-origin: center;
+}
+@keyframes neo-shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -100% 0;
+  }
+}
+.neo-shimmer {
+  background: linear-gradient(
+      90deg,
+      var(--aia-text-subtle) 0%,
+      var(--aia-text-subtle) 40%,
+      var(--aia-text) 50%,
+      var(--aia-text-subtle) 60%,
+      var(--aia-text-subtle) 100%
+    )
+    0 0 / 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: neo-shimmer 2.2s linear infinite;
+}
+
+/* A streaming answer: each new word rises out of a soft blur. */
+.neo-prose.is-streaming .neo-w {
+  display: inline-block;
+  animation: neo-word-in 460ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes neo-word-in {
+  from {
+    opacity: 0;
+    filter: blur(4px);
+    transform: translateY(0.22em);
+  }
+}
+
+/* The person's answer rises in from the prompt box, on their side. */
+.neo-reply-in {
+  transform-origin: bottom right;
+  animation: neo-reply-in 360ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes neo-reply-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.97);
+  }
+}
+
+/* Questions rise from behind the prompt box. */
+@keyframes neo-sheet-rise {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.neo-sheet-rise {
+  animation: neo-sheet-rise 460ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.neo-answer-option {
+  transition:
+    background-color 180ms ease,
+    box-shadow 180ms ease;
+}
+.neo-answer-option:active {
+  background-color: var(--aia-background-brand-subtlest);
+}
+@keyframes neo-question-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.neo-question-enter {
+  animation: neo-question-arrive 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.neo-result-tile {
+  animation: neo-question-arrive 300ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.neo-result-tile[aria-pressed="true"] > span:first-child {
+  background: var(--aia-background-brand-subtlest);
+  color: var(--aia-text-brand);
+  transition:
+    background-color 180ms ease,
+    color 180ms ease;
+}
+
+/* Neo › Chat home: chips lift on hover; the home rises in once over a soft
+   brand tint falling from the top. */
+.neo-home-chip {
+  transition:
+    border-color 180ms ease,
+    box-shadow 180ms ease,
+    color 180ms ease;
+}
+.neo-home-chip:hover {
+  border-color: var(--aia-border-brand);
+  color: var(--aia-text);
+  box-shadow: 0 4px 12px -6px
+    color-mix(in srgb, var(--aia-background-brand-bold) 30%, transparent);
+}
+.neo-home-rise {
+  animation: neo-home-rise 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes neo-home-rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+.neo-home-backdrop {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(
+      ellipse 60% 50% at 50% 0%,
+      color-mix(in srgb, var(--aia-background-brand-bold) 12%, transparent),
+      transparent 75%
+    ),
+    linear-gradient(
+      to bottom,
+      color-mix(
+        in srgb,
+        var(--aia-background-brand-bold) 5%,
+        var(--aia-elevation-surface)
+      ),
+      var(--aia-elevation-surface) 70%
+    );
+}
+.neo-home-emblem {
+  background: linear-gradient(
+    145deg,
+    var(--aia-elevation-surface),
+    var(--aia-background-brand-subtlest)
+  );
+  border: 1px solid
+    color-mix(in srgb, var(--aia-background-brand-bold) 16%, transparent);
+  box-shadow:
+    0 0 0 6px
+      color-mix(in srgb, var(--aia-background-brand-bold) 5%, transparent),
+    0 6px 18px -8px
+      color-mix(in srgb, var(--aia-background-brand-bold) 40%, transparent);
+}
+
+/* Reasoning, alive: the mark breathes in a ripple while Neo works, the label
+   ticks over, and a tick pops in when it lands. */
+@keyframes neo-halo {
+  0% {
+    transform: scale(0.55);
+    opacity: 0.45;
+  }
+  100% {
+    transform: scale(1.5);
+    opacity: 0;
+  }
+}
+@keyframes neo-orb-breathe {
+  0%,
+  100% {
+    transform: scale(0.88);
+    opacity: 0.75;
+  }
+  50% {
+    transform: scale(1.06);
+    opacity: 1;
+  }
+}
+.neo-orb-star {
+  animation: neo-orb-breathe 1.8s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+.neo-orb-halo {
+  animation: neo-halo 1.8s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+@keyframes neo-pop {
+  0% {
+    transform: scale(0.4);
+    opacity: 0;
+  }
+  60% {
+    transform: scale(1.12);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+.neo-pop {
+  animation: neo-pop 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes neo-tick-out {
+  to {
+    transform: translateY(-80%);
+    opacity: 0;
+    filter: blur(2px);
+  }
+}
+@keyframes neo-tick-in {
+  from {
+    transform: translateY(80%);
+    opacity: 0;
+    filter: blur(2px);
+  }
+  to {
+    transform: none;
+    opacity: 1;
+    filter: none;
+  }
+}
+.neo-tick-out {
+  animation: neo-tick-out 200ms cubic-bezier(0.4, 0, 1, 1) both;
+}
+.neo-tick-in {
+  animation: neo-tick-in 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes neo-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.neo-spin {
+  animation: neo-spin 0.8s linear infinite;
+}
+@keyframes neo-step-in {
+  from {
+    transform: translateX(-4px);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+.neo-step-in {
+  animation: neo-step-in 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.neo-tick path {
+  stroke-dasharray: 24;
+  stroke-dashoffset: 24;
+  animation: neo-tick 380ms 120ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+@keyframes neo-tick {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+/* The welcome's caption rises in as the preview moves on. */
+@keyframes neo-caption-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.neo-caption-in {
+  animation: neo-caption-in 360ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+
+/* The composer's placeholder at the field's own size. */
+:is(.neo-scope, #neo-composer) :is(input, textarea)::placeholder,
+#neo-composer::placeholder {
+  font-size: inherit;
+  line-height: inherit;
+  color: var(--aia-text-subtlest);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .neo-breathe,
+  .neo-shimmer,
+  .neo-prose.is-streaming .neo-w,
+  .neo-reply-in,
+  .neo-sheet-rise,
+  .neo-question-enter,
+  .neo-result-tile,
+  .neo-home-chip,
+  .neo-home-rise,
+  .neo-orb-star,
+  .neo-orb-halo,
+  .neo-pop,
+  .neo-tick-out,
+  .neo-tick-in,
+  .neo-spin,
+  .neo-step-in,
+  .neo-caption-in {
+    animation: none;
+    transition: none;
+  }
+  .neo-shimmer {
+    color: var(--aia-text-subtle);
+    background: none;
+  }
+  .neo-orb-halo,
+  .neo-tick-out {
+    display: none;
+  }
+  .neo-tick path {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
+}

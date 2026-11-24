@@ -302,7 +302,7 @@ function MatchLine({
 function OrderLink({ po }: { po: PurchaseOrder }) {
   return (
     <Link
-      href={`/purchase-orders/${po.id}`}
+      href={`/purchase-orders?id=${po.id}`}
       target="_blank"
       className="inline-flex items-center gap-1 rounded-sm text-(--aia-link) outline-none hover:underline focus-visible:shadow-focus-ring"
     >

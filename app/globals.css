@@ -2,6 +2,7 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 @import "./foundations.css";
+@import "./neo-chat.css";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -59,6 +60,13 @@
   --color-tooltip-foreground: var(--aia-text-inverse);
   --color-pressed: var(--aia-background-neutral-subtle-pressed);
   --color-pressed-bold: var(--aia-background-neutral-pressed);
+  /* Neo's chat (24 Nov): secondary ink, and the success/warning washes its
+     reasoning ticks and question dots use. */
+  --color-subtle: var(--aia-text-subtle);
+  --color-brand: var(--aia-text-brand);
+  --color-success: var(--aia-text-success);
+  --color-success-subtle: var(--aia-background-success);
+  --color-warning-subtle: var(--aia-background-warning);
   --color-chart-1: var(--aia-chart-categorical-1);
   --color-chart-2: var(--aia-chart-categorical-2);
   --color-chart-3: var(--aia-chart-categorical-3);

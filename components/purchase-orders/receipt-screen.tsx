@@ -96,7 +96,7 @@ export function ReceiptScreen({ id }: { id: string }) {
     return (
       <NotAllowed
         what="record goods receipts"
-        back={po ? `/purchase-orders/${po.id}` : "/purchase-orders"}
+        back={po ? `/purchase-orders?id=${po.id}` : "/purchase-orders"}
       />
     )
   if (!po || (!saved && !canReceive(po, store.links)))
@@ -110,7 +110,7 @@ export function ReceiptScreen({ id }: { id: string }) {
             : "This order isn't here any more."}
         </p>
         <Button asChild variant="outline">
-          <Link href={po ? `/purchase-orders/${po.id}` : "/purchase-orders"}>
+          <Link href={po ? `/purchase-orders?id=${po.id}` : "/purchase-orders"}>
             {po ? `Back to ${po.poNo}` : "Back to Purchase Orders"}
           </Link>
         </Button>
@@ -120,7 +120,7 @@ export function ReceiptScreen({ id }: { id: string }) {
   const vendor = findOption(vendors, po.vendorId)
   return (
     <ReceiptEntry
-      back={{ href: `/purchase-orders/${po.id}`, label: `Back to ${po.poNo}` }}
+      back={{ href: `/purchase-orders?id=${po.id}`, label: `Back to ${po.poNo}` }}
       detail={`${po.poNo} · ${vendor?.label ?? ""}`}
       vendorId={po.vendorId}
       rows={orderRows(po, store.links)}
@@ -133,7 +133,7 @@ export function ReceiptScreen({ id }: { id: string }) {
         toast.success(`${receipt.receiptNo} recorded`, {
           description: savedText(receipt),
         })
-        router.push(`/purchase-orders/${po.id}`)
+        router.push(`/purchase-orders?id=${po.id}`)
       }}
     />
   )
@@ -195,7 +195,7 @@ export function NewReceiptScreen() {
         toast.success(`${receipt.receiptNo} recorded`, {
           description: savedText(receipt),
         })
-        router.push(`/receipt-notes/${grn.id}`)
+        router.push(`/receipt-notes?id=${grn.id}`)
       }}
     />
   )

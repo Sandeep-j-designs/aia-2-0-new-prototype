@@ -8,20 +8,14 @@ import { toast } from "sonner"
 import { cn } from "@/lib/utils"
 import { formatINR } from "@/lib/format"
 import { findOption } from "@/lib/options"
-import { states } from "@/lib/states"
 import { TODAY } from "@/lib/purchases/bills"
-import {
-  branches,
-  formatAddress,
-  godowns,
-  items as itemMasters,
-  ledgers as ledgerMasters,
-  vendors,
-} from "@/lib/purchase-voucher/masters"
+import { godowns, items as itemMasters } from "@/lib/purchase-voucher/masters"
 import { linksInto, type LineLink } from "@/lib/purchase-orders/links"
 import {
   canCancel,
   canShortClose,
+  editIssues,
+  hasActivity,
   isLate,
   isTracked,
   lineQuantities,
@@ -34,9 +28,7 @@ import {
 } from "@/lib/purchase-orders/orders"
 import { receiptStatus } from "@/lib/purchase-orders/receipt-notes"
 import { canReceive } from "@/lib/purchase-orders/receipt"
-import { paymentTerms } from "@/lib/purchase-orders/schema"
 import {
-  ChevronLeftIcon,
   CircleXIcon,
   InfoIcon,
   MoreHorizontalIcon,
@@ -57,19 +49,24 @@ import {
   Table,
   TableBody,
   TableCell,
-  TableFooter,
   TableHead,
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
 import { useBills } from "@/components/purchases/bills-provider"
-import { SyncCell } from "@/components/purchases/statuses"
-import { Person } from "@/components/purchases/table-parts"
 import {
   CancelOrderDialog,
   HoldDialog,
   ShortCloseDialog,
 } from "./order-dialogs"
+import { MastersProvider } from "@/components/purchase-voucher/masters-provider"
+import {
+  RecordPanel,
+  SyncTool,
+  ToolButton,
+  useRecordEditing,
+} from "@/components/record/record-panel"
+import { PurchaseOrderFormScreen } from "./order-form"
 import { useOrders } from "./orders-provider"
 import { ProgressCell, RECEIPT_STATUS, StatusCell } from "./statuses"
 
@@ -78,12 +75,34 @@ const qty = (value: number, unit?: string) =>
   `${value.toLocaleString("en-IN")}${unit ? ` ${unit}` : ""}`
 const daysAgo = (n: number) => (n === 1 ? "yesterday" : `${n} days ago`)
 
+const FORM_ID = "order-record-form"
+
 /**
- * An order's page (Fiori object page): the status and actions in the bar,
- * five key facts, the lines with what's been received and billed against
- * each, the terms, then the receipt notes and bills and the history.
+ * An order, docked beside Purchase Orders (the shared record panel, as an
+ * approved bill opens beside All bills). The order reads through its own
+ * form, flattened; Edit gives the controls back in place. Under the form:
+ * what's been received and billed against each line, the receipt notes and
+ * bills, and the history. Its actions sit in the panel's toolbar.
  */
-export function OrderView({ po }: { po: PurchaseOrder }) {
+export function OrderRecordPanel({
+  po,
+  rows,
+  onOpen,
+  onClose,
+  expanded,
+  onExpandedChange,
+  editRequest = 0,
+}: {
+  po: PurchaseOrder
+  /** The list's rows, in the order the table shows them. */
+  rows: PurchaseOrder[]
+  onOpen: (po: PurchaseOrder) => void
+  onClose: () => void
+  expanded: boolean
+  onExpandedChange: (expanded: boolean) => void
+  /** Bumped by a row's Edit: the panel goes straight into the edit. */
+  editRequest?: number
+}) {
   const store = useOrders()
   const [dialog, setDialog] = React.useState<
     "cancel" | "short-close" | "hold" | null
@@ -94,16 +113,25 @@ export function OrderView({ po }: { po: PurchaseOrder }) {
   const maySync = useCan("sync")
   const links = store.links
   const status = statusOf(po, links)
-  const vendor = findOption(vendors, po.vendorId)
-  const order = po.order
-  const totals = orderTotals(order)
+  const totals = orderTotals(po.order)
   const late = isLate(po, links)
   const tracked = isTracked(status)
+  const editable = mayEdit && po.state === "open"
   const receivable = canReceive(po, links) && mayReceive
   const cancellable = canCancel(po, links) && mayClose
   const closable = canShortClose(po, links) && mayClose
   const holdable = mayClose && (po.state === "open" || po.state === "on-hold")
-  const remaining = orderLines(order).flatMap((line, index) => {
+  const syncable =
+    maySync && po.syncStatus !== "synced" && po.syncStatus !== "syncing"
+  const edit = useRecordEditing({ recordId: po.id, expanded, onExpandedChange })
+  // A row's Edit opens the panel already editing.
+  const [seenRequest, setSeenRequest] = React.useState(0)
+  if (editRequest !== seenRequest) {
+    setSeenRequest(editRequest)
+    if (editRequest && editable) edit.startEdit()
+  }
+  const at = rows.findIndex((row) => row.id === po.id)
+  const remaining = orderLines(po.order).flatMap((line, index) => {
     const n = preClosed(po, links)[index]
     if (!n) return []
     const master = findOption(itemMasters, line.itemId)
@@ -128,32 +156,98 @@ export function OrderView({ po }: { po: PurchaseOrder }) {
       })
   }
 
+  const banners = edit.editing ? (
+    hasActivity(po, links) && (
+      <Alert variant="warning">
+        <TriangleAlertIcon />
+        <AlertTitle>Goods have already come in against this order</AlertTitle>
+        <AlertDescription>
+          Keep the lines that were received or billed. Changing their item or
+          cutting the quantity below what&apos;s arrived breaks the match with
+          those receipt notes and bills.
+        </AlertDescription>
+      </Alert>
+    )
+  ) : (
+    <>
+      {po.state === "on-hold" && (
+        <Alert variant="warning">
+          <TriangleAlertIcon />
+          <AlertTitle>On hold</AlertTitle>
+          <AlertDescription>
+            {po.holdReason ??
+              "Nothing can be received against it until it's taken off hold."}
+          </AlertDescription>
+        </Alert>
+      )}
+      {po.state === "short-closed" && (
+        <Alert>
+          <InfoIcon />
+          <AlertTitle>Closed short</AlertTitle>
+          <AlertDescription>
+            {po.closeReason}
+            {po.closeReason && !/[.!?]$/.test(po.closeReason) && "."}
+            {remaining.length > 0 && ` Won't come: ${remaining.join(", ")}.`}
+          </AlertDescription>
+        </Alert>
+      )}
+      {status === "cancelled" && (
+        <Alert variant="destructive">
+          <CircleXIcon />
+          <AlertTitle>Cancelled</AlertTitle>
+          <AlertDescription>{po.cancelReason}</AlertDescription>
+        </Alert>
+      )}
+      {late && (
+        <Alert variant="warning">
+          <TriangleAlertIcon />
+          <AlertTitle>
+            Delivery was due on {date(po.expectedDate)},{" "}
+            {daysAgo(differenceInCalendarDays(TODAY, po.expectedDate!))}
+          </AlertTitle>
+          <AlertDescription>
+            {progressOf(po, links, "received").progress === "none"
+              ? "Nothing has been received yet. Check with the vendor."
+              : "Part of the order is still to come. Check with the vendor."}
+          </AlertDescription>
+        </Alert>
+      )}
+      {po.syncStatus === "failed" && po.syncError && (
+        <Alert variant="destructive">
+          <CircleXIcon />
+          <AlertTitle>Couldn&apos;t sync to Tally</AlertTitle>
+          <AlertDescription>{po.syncError}</AlertDescription>
+        </Alert>
+      )}
+    </>
+  )
+
+  const hasMenu = mayEdit || syncable || holdable || closable || cancellable
+
   return (
-    <div className="flex h-svh flex-col">
-      <header className="flex h-top-bar shrink-0 items-center gap-2 border-b bg-background pr-6 pl-4">
-        <Button variant="ghost" size="icon" asChild>
-          <Link href="/purchase-orders" aria-label="Back to Purchase Orders">
-            <ChevronLeftIcon />
-          </Link>
-        </Button>
-        <h1 className="flex min-w-0 items-baseline gap-2 text-heading-xsmall">
-          <span className="shrink-0">Purchase Order</span>
-          <span className="truncate text-body-medium text-label">
-            {po.poNo}
-          </span>
-        </h1>
-        <span className="ml-2">
-          <StatusCell status={status} />
-        </span>
-        <div className="ml-auto flex items-center gap-2">
-          {(mayEdit || holdable || closable || cancellable) && (
+    <RecordPanel
+      label="Purchase order"
+      noun="order"
+      at={at}
+      count={rows.length}
+      onStep={(by) => onOpen(rows[at + by])}
+      onClose={onClose}
+      expanded={expanded}
+      onExpandedChange={onExpandedChange}
+      editing={edit.editing}
+      onEdit={editable ? edit.startEdit : undefined}
+      onCancelEdit={edit.cancelEdit}
+      formId={FORM_ID}
+      tools={
+        <>
+          {hasMenu && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="icon" aria-label="More actions">
+                <ToolButton label="More actions">
                   <MoreHorizontalIcon />
-                </Button>
+                </ToolButton>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-48">
+              <DropdownMenuContent align="start" className="w-48">
                 {mayEdit && (
                   <DropdownMenuItem asChild>
                     <Link href={`/purchase-orders/new?from=${po.id}`}>
@@ -161,12 +255,15 @@ export function OrderView({ po }: { po: PurchaseOrder }) {
                     </Link>
                   </DropdownMenuItem>
                 )}
+                {syncable && (
+                  <DropdownMenuItem onSelect={sync}>
+                    Sync to Tally
+                  </DropdownMenuItem>
+                )}
                 {holdable && (
                   <DropdownMenuItem
                     onSelect={() =>
-                      po.state === "on-hold"
-                        ? resume()
-                        : setDialog("hold")
+                      po.state === "on-hold" ? resume() : setDialog("hold")
                     }
                   >
                     {po.state === "on-hold" ? "Take off hold" : "Put on hold"}
@@ -191,223 +288,97 @@ export function OrderView({ po }: { po: PurchaseOrder }) {
               </DropdownMenuContent>
             </DropdownMenu>
           )}
-          {maySync && po.syncStatus !== "synced" && po.state !== "draft" && (
-            <Button
-              variant="outline"
-              disabled={po.syncStatus === "syncing"}
-              onClick={sync}
-            >
-              {po.syncStatus === "syncing" ? "Syncing…" : "Sync to Tally"}
-            </Button>
-          )}
-          {mayEdit && po.state === "open" && (
-            <Button variant={receivable ? "outline" : "default"} asChild>
-              <Link href={`/purchase-orders/${po.id}?edit=1`}>Edit</Link>
-            </Button>
-          )}
-          {receivable && (
-            <Button asChild>
-              <Link href={`/purchase-orders/${po.id}/receive`}>
-                Record receipt
-              </Link>
-            </Button>
-          )}
-        </div>
-      </header>
-
-      <main className="min-h-0 flex-1 overflow-y-auto bg-background">
-        <div className="flex flex-col gap-6 px-8 pt-6 pb-20">
-          {po.state === "on-hold" && (
-            <Alert variant="warning">
-              <TriangleAlertIcon />
-              <AlertTitle>On hold</AlertTitle>
-              <AlertDescription>
-                {po.holdReason ??
-                  "Nothing can be received against it until it's taken off hold."}
-              </AlertDescription>
-            </Alert>
-          )}
-          {po.state === "short-closed" && (
-            <Alert>
-              <InfoIcon />
-              <AlertTitle>Closed short</AlertTitle>
-              <AlertDescription>
-                {po.closeReason}
-                {po.closeReason && !/[.!?]$/.test(po.closeReason) && "."}
-                {remaining.length > 0 &&
-                  ` Won't come: ${remaining.join(", ")}.`}
-              </AlertDescription>
-            </Alert>
-          )}
-          {status === "cancelled" && (
-            <Alert variant="destructive">
-              <CircleXIcon />
-              <AlertTitle>Cancelled</AlertTitle>
-              <AlertDescription>{po.cancelReason}</AlertDescription>
-            </Alert>
-          )}
-          {late && (
-            <Alert variant="warning">
-              <TriangleAlertIcon />
-              <AlertTitle>
-                Delivery was due on {date(po.expectedDate)},{" "}
-                {daysAgo(differenceInCalendarDays(TODAY, po.expectedDate!))}
-              </AlertTitle>
-              <AlertDescription>
-                {progressOf(po, links, "received").progress === "none"
-                  ? "Nothing has been received yet. Check with the vendor."
-                  : "Part of the order is still to come. Check with the vendor."}
-              </AlertDescription>
-            </Alert>
-          )}
-          {po.syncStatus === "failed" && po.syncError && (
-            <Alert variant="destructive">
-              <CircleXIcon />
-              <AlertTitle>Couldn&apos;t sync to Tally</AlertTitle>
-              <AlertDescription>{po.syncError}</AlertDescription>
-            </Alert>
-          )}
-
-          <dl className="grid grid-cols-2 gap-x-8 gap-y-4 lg:grid-cols-5">
-            <Fact label="Vendor">
-              <span className="block truncate">{vendor?.label ?? "—"}</span>
-              <span className="block text-body-small text-label">
-                {vendor?.gstin || "Unregistered"}
+          <SyncTool status={po.syncStatus} error={po.syncError} />
+        </>
+      }
+      actions={
+        receivable && (
+          <Button size="sm" variant="outline" className="mr-1.5" asChild>
+            <Link href={`/purchase-orders/${po.id}/receive`}>
+              Record receipt
+            </Link>
+          </Button>
+        )
+      }
+    >
+      <MastersProvider>
+        <PurchaseOrderFormScreen
+          key={po.id}
+          resetKey={edit.version}
+          embedded
+          reading={!edit.editing}
+          formId={FORM_ID}
+          defaultValues={po.order}
+          banner={banners}
+          intro={
+            <header className="flex items-center gap-3 border-b pb-5">
+              <h1 className="shrink-0 text-heading-xlarge font-light">
+                {po.poNo}
+              </h1>
+              <span className="flex min-w-0">
+                <StatusCell status={status} />
               </span>
-            </Fact>
-            <Fact label="PO date">{date(po.poDate)}</Fact>
-            <Fact label="Delivery by">
-              <span className={cn(late && "text-(--aia-text-danger)")}>
-                {date(po.expectedDate)}
-              </span>
-            </Fact>
-            <Fact label="Deliver to">
-              {findOption(godowns, order.deliverToId ?? "")?.label ?? "—"}
-            </Fact>
-            <Fact label="Order value">
-              <span className="text-heading-small tabular-nums">
+              <span className="ml-auto shrink-0 text-heading-medium tabular-nums">
                 {formatINR(totals.total)}
               </span>
-              <span className="block text-body-small text-label">
-                Before GST
-              </span>
-            </Fact>
-          </dl>
-
-          <Separator />
-
-          <section className="flex flex-col gap-3">
-            <div className="flex items-center gap-6">
-              <h2 className="text-heading-xsmall text-heading">Lines</h2>
-              {tracked && (
-                <div className="flex items-center gap-5">
-                  <ProgressCell
-                    kind="received"
-                    labelled
-                    {...progressOf(po, links, "received")}
-                  />
-                  <ProgressCell
-                    kind="billed"
-                    labelled
-                    {...progressOf(po, links, "billed")}
-                  />
-                </div>
-              )}
-            </div>
-            <LinesTable po={po} links={links} />
-          </section>
-
-          <Separator />
-
-          <section className="flex flex-col gap-4">
-            <h2 className="text-heading-xsmall text-heading">Order Details</h2>
-            <dl className="grid grid-cols-2 gap-x-8 gap-y-4 lg:grid-cols-4">
-              <Fact label="GST registration">
-                {findOption(branches, order.branchId ?? "")?.description ?? "—"}
-              </Fact>
-              <Fact label="Payment terms">
-                {findOption(paymentTerms, order.paymentTermsId ?? "")?.label ??
-                  "—"}
-              </Fact>
-              <Fact label="Vendor quote ref">{order.quoteRef || "—"}</Fact>
-              <Fact label="Supply">
-                {stateName(order.sourceState)} →{" "}
-                {stateName(order.destinationState)}
-              </Fact>
-              <Fact label="Vendor address" className="col-span-2">
-                {(() => {
-                  const address = vendor?.addresses.find(
-                    (a) => a.id === order.billingAddressId
-                  )
-                  return address ? formatAddress(address) : "—"
-                })()}
-              </Fact>
-              <Fact label="Raised by">
-                <Person name={po.raisedBy} />
-              </Fact>
-              <Fact label="Sync status">
-                {po.state === "draft" ? (
-                  "—"
-                ) : (
-                  <SyncCell status={po.syncStatus} reason={po.syncError} />
+            </header>
+          }
+          checkLines={(order) => editIssues(po, links, order)}
+          onSubmit={(order) => {
+            store.save(po.id, order, "open")
+            edit.leaveEdit()
+            toast.success(`${order.poNo} saved`, {
+              description:
+                po.syncStatus === "synced"
+                  ? "Sync it to Tally to update the order there."
+                  : undefined,
+            })
+          }}
+          after={
+            !edit.editing && (
+              <>
+                {tracked && (
+                  <>
+                    <Separator />
+                    <section className="flex flex-col gap-3">
+                      <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+                        <h2 className="text-heading-xsmall text-heading">
+                          Received and Billed
+                        </h2>
+                        <div className="flex items-center gap-5">
+                          <ProgressCell
+                            kind="received"
+                            labelled
+                            {...progressOf(po, links, "received")}
+                          />
+                          <ProgressCell
+                            kind="billed"
+                            labelled
+                            {...progressOf(po, links, "billed")}
+                          />
+                        </div>
+                      </div>
+                      <ProgressTable po={po} links={links} />
+                    </section>
+                  </>
                 )}
-              </Fact>
-              {order.notes && (
-                <Fact label="Notes to vendor" className="col-span-2">
-                  <span className="whitespace-pre-line">{order.notes}</span>
-                </Fact>
-              )}
-              {order.terms && (
-                <Fact label="Terms and conditions" className="col-span-2">
-                  <span className="whitespace-pre-line text-label">
-                    {order.terms}
-                  </span>
-                </Fact>
-              )}
-            </dl>
-          </section>
-
-          <Separator />
-
-          <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]">
-            <section className="flex flex-col gap-3">
-              <h2 className="text-heading-xsmall text-heading">
-                Receipt Notes and Bills
-              </h2>
-              <LinkedDocuments po={po} links={links} />
-            </section>
-            <section className="flex flex-col gap-3">
-              <h2 className="text-heading-xsmall text-heading">Activity</h2>
-              <ol className="flex flex-col">
-                {po.history.map((event, index) => (
-                  <li
-                    key={index}
-                    className="relative flex gap-3 pb-4 last:pb-0"
-                  >
-                    {/* The thread between events. */}
-                    {index < po.history.length - 1 && (
-                      <span
-                        aria-hidden
-                        className="absolute top-3 bottom-0 left-[3px] w-px bg-border"
-                      />
-                    )}
-                    <span
-                      aria-hidden
-                      className="mt-1.5 size-[7px] shrink-0 rounded-full bg-(--aia-icon-subtlest)"
-                    />
-                    <div className="flex min-w-0 flex-col">
-                      <span className="text-body-medium">{event.text}</span>
-                      <span className="text-body-small text-label">
-                        {event.by} · {format(event.at, "dd-MM-yyyy")}
-                      </span>
-                    </div>
-                  </li>
-                ))}
-              </ol>
-            </section>
-          </div>
-        </div>
-      </main>
+                <Separator />
+                <section className="flex flex-col gap-3">
+                  <h2 className="text-heading-xsmall text-heading">
+                    Receipt Notes and Bills
+                  </h2>
+                  <LinkedDocuments po={po} links={links} />
+                </section>
+                <Separator />
+                <section className="flex flex-col gap-3">
+                  <h2 className="text-heading-xsmall text-heading">Activity</h2>
+                  <Activity history={po.history} />
+                </section>
+              </>
+            )
+          }
+        />
+      </MastersProvider>
 
       <ShortCloseDialog
         po={dialog === "short-close" ? po : null}
@@ -449,41 +420,57 @@ export function OrderView({ po }: { po: PurchaseOrder }) {
           })
         }}
       />
-    </div>
+    </RecordPanel>
   )
-
-  function stateName(code?: string) {
-    return findOption(states, code ?? "")?.label ?? "—"
-  }
 }
 
-function Fact({
-  label,
-  className,
-  children,
+/** The order's history, oldest first, on a thread. */
+export function Activity({
+  history,
 }: {
-  label: string
-  className?: string
-  children: React.ReactNode
+  history: { text: string; by: string; at: Date }[]
 }) {
   return (
-    <div className={cn("flex min-w-0 flex-col gap-1", className)}>
-      <dt className="text-body-small text-label">{label}</dt>
-      <dd className="min-w-0 text-body-medium">{children}</dd>
-    </div>
+    <ol className="flex flex-col">
+      {history.map((event, index) => (
+        <li key={index} className="relative flex gap-3 pb-4 last:pb-0">
+          {/* The thread between events. */}
+          {index < history.length - 1 && (
+            <span
+              aria-hidden
+              className="absolute top-3 bottom-0 left-[3px] w-px bg-border"
+            />
+          )}
+          <span
+            aria-hidden
+            className="mt-1.5 size-[7px] shrink-0 rounded-full bg-(--aia-icon-subtlest)"
+          />
+          <div className="flex min-w-0 flex-col">
+            <span className="text-body-medium">{event.text}</span>
+            <span className="text-body-small text-label">
+              {event.by} · {format(event.at, "dd-MM-yyyy")}
+            </span>
+          </div>
+        </li>
+      ))}
+    </ol>
   )
 }
 
 /**
  * Ordered, received, billed and pending per line (PO/SO research §5).
- * Pending = ordered less the larger of received and billed.
+ * Pending = ordered less the larger of received and billed. Rates and
+ * amounts are on the form above.
  */
-function LinesTable({ po, links }: { po: PurchaseOrder; links: LineLink[] }) {
+function ProgressTable({
+  po,
+  links,
+}: {
+  po: PurchaseOrder
+  links: LineLink[]
+}) {
   const lines = orderLines(po.order)
   const quantities = lineQuantities(po, links)
-  const charges = (po.order.ledgers ?? []).filter((line) => line?.ledgerId)
-  const totals = orderTotals(po.order)
-  const tracked = isTracked(statusOf(po, links))
   const num = "text-right tabular-nums"
 
   return (
@@ -491,21 +478,13 @@ function LinesTable({ po, links }: { po: PurchaseOrder; links: LineLink[] }) {
       <Table columnLines className="table-fixed">
         <TableHeader className="bg-table-header">
           <TableRow>
-            <TableHead className="w-10 text-right">#</TableHead>
             <TableHead>Item</TableHead>
-            <TableHead className={cn("w-32", num)}>Ordered</TableHead>
-            {tracked && (
-              <>
-                <TableHead className={cn("w-32", num)}>Received</TableHead>
-                <TableHead className={cn("w-32", num)}>Billed</TableHead>
-                <TableHead className={cn("w-32", num)}>
-                  {po.state === "short-closed" ? "Pre-closed" : "Pending"}
-                </TableHead>
-              </>
-            )}
-            <TableHead className={cn("w-28", num)}>Rate</TableHead>
-            <TableHead className={cn("w-24", num)}>Discount</TableHead>
-            <TableHead className={cn("w-40", num)}>Amount</TableHead>
+            <TableHead className={cn("w-20", num)}>Ordered</TableHead>
+            <TableHead className={cn("w-20", num)}>Received</TableHead>
+            <TableHead className={cn("w-20", num)}>Billed</TableHead>
+            <TableHead className={cn("w-20", num)}>
+              {po.state === "short-closed" ? "Pre-closed" : "Pending"}
+            </TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -514,98 +493,42 @@ function LinesTable({ po, links }: { po: PurchaseOrder; links: LineLink[] }) {
             const q = quantities[index]
             return (
               <TableRow key={index}>
-                <TableCell className={cn(num, "text-label")}>
-                  {index + 1}
-                </TableCell>
                 <TableCell>
-                  <span className="block truncate">
+                  <span
+                    className="block truncate"
+                    title={master?.label ?? line.description}
+                  >
                     {master?.label ?? line.description}
-                  </span>
-                  <span className="block truncate text-body-small text-label">
-                    HSN {line.hsn || "—"}
-                    {line.description ? ` · ${line.description}` : ""}
                   </span>
                 </TableCell>
                 <TableCell className={num}>
                   {qty(q.ordered, master?.unit)}
                 </TableCell>
-                {tracked && (
-                  <>
-                    <TableCell
-                      className={cn(num, q.received === 0 && "text-label")}
-                    >
-                      {qty(q.received)}
-                      {q.received > q.ordered && (
-                        <span className="block text-body-small text-(--aia-text-warning)">
-                          {qty(q.received - q.ordered)} over
-                        </span>
-                      )}
-                    </TableCell>
-                    <TableCell
-                      className={cn(num, q.billed === 0 && "text-label")}
-                    >
-                      {qty(q.billed)}
-                    </TableCell>
-                    <TableCell
-                      className={cn(
-                        num,
-                        q.pending > 0 ? "text-body-medium-strong" : "text-label"
-                      )}
-                    >
-                      {qty(q.pending)}
-                    </TableCell>
-                  </>
-                )}
-                <TableCell className={num}>
-                  {formatINR(Number(line.rate) || 0)}
+                <TableCell
+                  className={cn(num, q.received === 0 && "text-label")}
+                >
+                  {qty(q.received)}
+                  {q.received > q.ordered && (
+                    <span className="block text-body-small text-(--aia-text-warning)">
+                      {qty(q.received - q.ordered)} over
+                    </span>
+                  )}
                 </TableCell>
-                <TableCell className={cn(num, !line.discount && "text-label")}>
-                  {line.discount ? `${line.discount}%` : "—"}
+                <TableCell className={cn(num, q.billed === 0 && "text-label")}>
+                  {qty(q.billed)}
                 </TableCell>
-                <TableCell className={num}>
-                  {formatINR(Number(line.amount) || 0)}
+                <TableCell
+                  className={cn(
+                    num,
+                    q.pending > 0 ? "text-body-medium-strong" : "text-label"
+                  )}
+                >
+                  {qty(q.pending)}
                 </TableCell>
               </TableRow>
             )
           })}
-          {charges.map((line, index) => (
-            <TableRow key={`charge-${index}`}>
-              <TableCell />
-              <TableCell colSpan={tracked ? 7 : 4}>
-                <span className="block truncate">
-                  {findOption(ledgerMasters, line!.ledgerId ?? "")?.label}
-                </span>
-                {line!.description && (
-                  <span className="block truncate text-body-small text-label">
-                    {line!.description}
-                  </span>
-                )}
-              </TableCell>
-              <TableCell className={num}>
-                {formatINR(Number(line!.amount) || 0)}
-              </TableCell>
-            </TableRow>
-          ))}
         </TableBody>
-        <TableFooter>
-          <TableRow className="bg-secondary hover:bg-secondary">
-            <TableCell />
-            <TableCell
-              colSpan={tracked ? 7 : 4}
-              className="text-heading-xsmall"
-            >
-              Order value
-              <span className="ml-2 text-body-small text-label">
-                GST is added on the bill
-              </span>
-            </TableCell>
-            <TableCell
-              className={cn(num, "text-body-medium-strong text-primary")}
-            >
-              {formatINR(totals.total)}
-            </TableCell>
-          </TableRow>
-        </TableFooter>
       </Table>
     </div>
   )
@@ -690,7 +613,7 @@ function LinkedDocuments({
                   )
                 : undefined
             const href = grn
-              ? `/receipt-notes/${grn.id}`
+              ? `/receipt-notes?id=${grn.id}`
               : bill
                 ? `/purchase-vouchers/${bill.id}?from=all`
                 : undefined
@@ -723,7 +646,8 @@ function LinkedDocuments({
                 <TableCell>
                   <span className="block text-body-small text-label">
                     {doc.kind === "grn" ? "Receipt note" : "Bill"}
-                    {grn && ` · ${RECEIPT_STATUS[receiptStatus(grn, links)].label}`}
+                    {grn &&
+                      ` · ${RECEIPT_STATUS[receiptStatus(grn, links)].label}`}
                   </span>
                   {href ? (
                     <Link
@@ -753,4 +677,3 @@ function LinkedDocuments({
     </div>
   )
 }
-

@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import Link from "next/link"
+import { useRouter } from "next/navigation"
 import { format } from "date-fns"
 import { toast } from "sonner"
 
@@ -17,16 +18,15 @@ import {
   type ReceiptNote,
 } from "@/lib/purchase-orders/receipt-notes"
 import { godownName } from "@/lib/purchase-orders/receipt-table"
-import { ChevronLeftIcon, CircleXIcon } from "@/components/icons"
+import { CircleXIcon, MoreHorizontalIcon } from "@/components/icons"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
-import { Button } from "@/components/ui/button"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import {
-  Empty,
-  EmptyContent,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyTitle,
-} from "@/components/ui/empty"
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
 import { Separator } from "@/components/ui/separator"
 import {
   Table,
@@ -37,8 +37,13 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { useBills } from "@/components/purchases/bills-provider"
-import { SyncCell } from "@/components/purchases/statuses"
 import { Person } from "@/components/purchases/table-parts"
+import {
+  RecordPanel,
+  SyncTool,
+  ToolButton,
+} from "@/components/record/record-panel"
+import { Activity } from "./order-view"
 import { useOrders } from "./orders-provider"
 import { useCan } from "@/components/rbac/role-provider"
 import { ReceiptStatusCell } from "./statuses"
@@ -47,33 +52,39 @@ const date = (value?: Date) => (value ? format(value, "dd-MM-yyyy") : "—")
 const qty = (value: number, unit?: string) =>
   `${value.toLocaleString("en-IN")}${unit ? ` ${unit}` : ""}`
 
+const FORM_ID = "receipt-record"
+
+/** A receipt link from before the panel: Receipt Notes, with it open. */
 export function ReceiptNoteScreen({ id }: { id: string }) {
-  const store = useOrders()
-  const grn = store.getReceipt(id)
-  if (!grn)
-    return (
-      <Empty className="h-svh">
-        <EmptyHeader>
-          <EmptyTitle>This receipt note isn&apos;t here</EmptyTitle>
-          <EmptyDescription>
-            Receipt Notes lists every goods receipt recorded so far.
-          </EmptyDescription>
-        </EmptyHeader>
-        <EmptyContent>
-          <Button asChild variant="outline">
-            <Link href="/receipt-notes">Back to Receipt Notes</Link>
-          </Button>
-        </EmptyContent>
-      </Empty>
-    )
-  return <ReceiptView grn={grn} />
+  const router = useRouter()
+  React.useEffect(() => {
+    router.replace(`/receipt-notes?id=${id}`)
+  }, [router, id])
+  return null
 }
 
 /**
- * One receipt note (the PO page's layout): what came in, against which
- * order lines, what was turned back and why, and what's been billed.
+ * One receipt note, docked beside Receipt Notes (the shared record panel,
+ * as an approved bill opens beside All bills): what came in, against which
+ * order lines, what was turned back and why, and what's been billed. A
+ * receipt note isn't edited after it's recorded, so there's no pencil.
  */
-function ReceiptView({ grn }: { grn: ReceiptNote }) {
+export function ReceiptRecordPanel({
+  grn,
+  rows,
+  onOpen,
+  onClose,
+  expanded,
+  onExpandedChange,
+}: {
+  grn: ReceiptNote
+  /** The list's rows, in the order the table shows them. */
+  rows: ReceiptNote[]
+  onOpen: (grn: ReceiptNote) => void
+  onClose: () => void
+  expanded: boolean
+  onExpandedChange: (expanded: boolean) => void
+}) {
   const store = useOrders()
   const bills = useBills()
   const maySync = useCan("sync")
@@ -83,7 +94,12 @@ function ReceiptView({ grn }: { grn: ReceiptNote }) {
   const orders = receiptOrders(grn, links)
   const billing = receiptLineBilling(grn, links)
   const rejected = grn.lines.some((line) => line.rejected > 0)
+  // One order: it's named above, so the lines needn't repeat it.
+  const manyOrders = orders.length > 1
   const num = "text-right tabular-nums"
+  const at = rows.findIndex((row) => row.id === grn.id)
+  const syncable =
+    maySync && grn.syncStatus !== "synced" && grn.syncStatus !== "syncing"
 
   // Bills that drew on this receipt note, once each.
   const billDocs = [
@@ -110,37 +126,52 @@ function ReceiptView({ grn }: { grn: ReceiptNote }) {
   }
 
   return (
-    <div className="flex h-svh flex-col">
-      <header className="flex h-top-bar shrink-0 items-center gap-2 border-b bg-background pr-6 pl-4">
-        <Button variant="ghost" size="icon" asChild>
-          <Link href="/receipt-notes" aria-label="Back to Receipt Notes">
-            <ChevronLeftIcon />
-          </Link>
-        </Button>
-        <h1 className="flex min-w-0 items-baseline gap-2 text-heading-xsmall">
-          <span className="shrink-0">Receipt Note</span>
-          <span className="truncate text-body-medium text-label">
-            {grn.grnNo}
-          </span>
-        </h1>
-        <span className="ml-2">
-          <ReceiptStatusCell status={status} />
-        </span>
-        <div className="ml-auto flex items-center gap-2">
-          {maySync && grn.syncStatus !== "synced" && (
-            <Button
-              variant="outline"
-              disabled={grn.syncStatus === "syncing"}
-              onClick={sync}
-            >
-              {grn.syncStatus === "syncing" ? "Syncing…" : "Sync to Tally"}
-            </Button>
+    <RecordPanel
+      label="Receipt note"
+      noun="receipt note"
+      at={at}
+      count={rows.length}
+      onStep={(by) => onOpen(rows[at + by])}
+      onClose={onClose}
+      expanded={expanded}
+      onExpandedChange={onExpandedChange}
+      editing={false}
+      onCancelEdit={() => {}}
+      formId={FORM_ID}
+      tools={
+        <>
+          {syncable && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <ToolButton label="More actions">
+                  <MoreHorizontalIcon />
+                </ToolButton>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start" className="w-48">
+                <DropdownMenuItem onSelect={sync}>
+                  Sync to Tally
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           )}
-        </div>
-      </header>
-
-      <main className="min-h-0 flex-1 overflow-y-auto bg-background">
+          <SyncTool status={grn.syncStatus} error={grn.syncError} />
+        </>
+      }
+    >
+      <main className="@container relative h-full min-h-0 flex-1 overflow-y-auto bg-background">
         <div className="flex flex-col gap-6 px-8 pt-6 pb-20">
+          <header className="flex items-center gap-3 border-b pb-5">
+            <h1 className="shrink-0 text-heading-xlarge font-light">
+              {grn.grnNo}
+            </h1>
+            <span className="flex min-w-0">
+              <ReceiptStatusCell status={status} />
+            </span>
+            <span className="ml-auto shrink-0 text-heading-medium tabular-nums">
+              {date(grn.date)}
+            </span>
+          </header>
+
           {grn.syncStatus === "failed" && grn.syncError && (
             <Alert variant="destructive">
               <CircleXIcon />
@@ -149,39 +180,58 @@ function ReceiptView({ grn }: { grn: ReceiptNote }) {
             </Alert>
           )}
 
-          <dl className="grid grid-cols-2 gap-x-8 gap-y-4 lg:grid-cols-5">
-            <Fact label="Vendor">
-              <span className="block truncate">{vendor?.label ?? "—"}</span>
-              <span className="block text-body-small text-label">
-                {vendor?.gstin || "Unregistered"}
-              </span>
-            </Fact>
-            <Fact label="Receipt date">{date(grn.date)}</Fact>
-            <Fact label="Received at">{godownName(grn.godownId) || "—"}</Fact>
-            <Fact label="Purchase order">
-              {orders.length
-                ? orders.map((order, index) => (
-                    <React.Fragment key={order.id}>
-                      {index > 0 && ", "}
-                      <Link
-                        href={`/purchase-orders/${order.id}`}
-                        className="rounded-sm text-(--aia-link) outline-none hover:underline focus-visible:shadow-focus-ring"
-                      >
-                        {order.no}
-                      </Link>
-                    </React.Fragment>
-                  ))
-                : "—"}
-            </Fact>
-            <Fact label="Delivery challan">
-              {grn.challanNo ?? "—"}
-              {grn.challanDate && (
-                <span className="block text-body-small text-label">
-                  {date(grn.challanDate)}
-                </span>
-              )}
-            </Fact>
-          </dl>
+          <Card>
+            <CardHeader>
+              <CardTitle>Receipt Details</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <dl className="grid gap-x-5 gap-y-4 @md:grid-cols-2 @2xl:grid-cols-4">
+                <Fact label="Vendor">
+                  <span className="block truncate">{vendor?.label ?? "—"}</span>
+                  <span className="block text-body-small text-label">
+                    {vendor?.gstin || "Unregistered"}
+                  </span>
+                </Fact>
+                <Fact label="Receipt Date">{date(grn.date)}</Fact>
+                <Fact label="Received At">
+                  {godownName(grn.godownId) || "—"}
+                </Fact>
+                <Fact label="Purchase Order">
+                  {orders.length
+                    ? orders.map((order, index) => (
+                        <React.Fragment key={order.id}>
+                          {index > 0 && ", "}
+                          <Link
+                            href={`/purchase-orders?id=${order.id}`}
+                            className="rounded-sm text-(--aia-link) outline-none hover:underline focus-visible:shadow-focus-ring"
+                          >
+                            {order.no}
+                          </Link>
+                        </React.Fragment>
+                      ))
+                    : "—"}
+                </Fact>
+                <Fact label="Delivery Challan">
+                  {grn.challanNo ?? "—"}
+                  {grn.challanDate && (
+                    <span className="block text-body-small text-label">
+                      {date(grn.challanDate)}
+                    </span>
+                  )}
+                </Fact>
+                <Fact label="Vehicle No">{grn.vehicleNo ?? "—"}</Fact>
+                <Fact label="Recorded By">
+                  <Person name={grn.recordedBy} />
+                </Fact>
+                <Fact label="Revision">{grn.rev}</Fact>
+                {grn.notes && (
+                  <Fact label="Notes" className="@md:col-span-2">
+                    <span className="whitespace-pre-line">{grn.notes}</span>
+                  </Fact>
+                )}
+              </dl>
+            </CardContent>
+          </Card>
 
           <Separator />
 
@@ -191,13 +241,14 @@ function ReceiptView({ grn }: { grn: ReceiptNote }) {
               <Table columnLines className="table-fixed">
                 <TableHeader className="bg-table-header">
                   <TableRow>
-                    <TableHead className="w-10 text-right">#</TableHead>
                     <TableHead>Item</TableHead>
-                    <TableHead className="w-36">PO no.</TableHead>
-                    <TableHead className={cn("w-32", num)}>Received</TableHead>
-                    <TableHead className={cn("w-32", num)}>Accepted</TableHead>
-                    <TableHead className={cn("w-32", num)}>Rejected</TableHead>
-                    <TableHead className={cn("w-32", num)}>Billed</TableHead>
+                    {manyOrders && (
+                      <TableHead className="w-32">PO no.</TableHead>
+                    )}
+                    <TableHead className={cn("w-20", num)}>Received</TableHead>
+                    <TableHead className={cn("w-20", num)}>Accepted</TableHead>
+                    <TableHead className={cn("w-20", num)}>Rejected</TableHead>
+                    <TableHead className={cn("w-20", num)}>Billed</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -207,11 +258,11 @@ function ReceiptView({ grn }: { grn: ReceiptNote }) {
                     const billed = billing[index].billed
                     return (
                       <TableRow key={line.lineId} className="align-top">
-                        <TableCell className={cn(num, "text-label")}>
-                          {index + 1}
-                        </TableCell>
                         <TableCell>
-                          <span className="block truncate">
+                          <span
+                            className="block truncate"
+                            title={master?.label}
+                          >
                             {master?.label ?? "—"}
                           </span>
                           {line.reason && (
@@ -220,9 +271,11 @@ function ReceiptView({ grn }: { grn: ReceiptNote }) {
                             </span>
                           )}
                         </TableCell>
-                        <TableCell className="text-label">
-                          {order?.docNo ?? "—"}
-                        </TableCell>
+                        {manyOrders && (
+                          <TableCell className="text-label">
+                            {order?.docNo ?? "—"}
+                          </TableCell>
+                        )}
                         <TableCell className={num}>
                           {qty(line.received, master?.unit)}
                         </TableCell>
@@ -254,106 +307,58 @@ function ReceiptView({ grn }: { grn: ReceiptNote }) {
 
           <Separator />
 
-          <section className="flex flex-col gap-4">
-            <h2 className="text-heading-xsmall text-heading">
-              Receipt Details
-            </h2>
-            <dl className="grid grid-cols-2 gap-x-8 gap-y-4 lg:grid-cols-4">
-              <Fact label="Vehicle no">{grn.vehicleNo ?? "—"}</Fact>
-              <Fact label="Recorded by">
-                <Person name={grn.recordedBy} />
-              </Fact>
-              <Fact label="Sync status">
-                <SyncCell status={grn.syncStatus} reason={grn.syncError} />
-              </Fact>
-              <Fact label="Revision">{grn.rev}</Fact>
-              {grn.notes && (
-                <Fact label="Notes" className="col-span-2">
-                  <span className="whitespace-pre-line">{grn.notes}</span>
-                </Fact>
-              )}
-            </dl>
+          <section className="flex flex-col gap-3">
+            <h2 className="text-heading-xsmall text-heading">Bills</h2>
+            {billDocs.length === 0 ? (
+              <p className="rounded-lg border border-dashed px-4 py-6 text-center text-body-medium text-label">
+                {status === "returned"
+                  ? "Everything on this receipt went back to the vendor, so there's nothing to bill."
+                  : "No bill yet. The vendor's bill links here when it quotes the PO number."}
+              </p>
+            ) : (
+              <ul className="flex flex-col divide-y rounded-lg border">
+                {billDocs.map((link) => {
+                  const bill = bills.bills.find(
+                    (b) =>
+                      b.voucherNo === link.from.docNo && b.status === "approved"
+                  )
+                  const total = linksFrom(links, link.from.docId)
+                    .filter((l) => l.to.docId === grn.id)
+                    .reduce((sum, l) => sum + l.qty, 0)
+                  return (
+                    <li
+                      key={link.from.docId}
+                      className="flex items-center justify-between gap-4 px-4 py-3"
+                    >
+                      {bill ? (
+                        <Link
+                          href={`/purchase-vouchers/${bill.id}?from=all`}
+                          className="rounded-sm text-(--aia-link) outline-none hover:underline focus-visible:shadow-focus-ring"
+                        >
+                          {link.from.docNo}
+                        </Link>
+                      ) : (
+                        <span>{link.from.docNo}</span>
+                      )}
+                      <span className="text-body-small text-label">
+                        {date(link.date)} · {total.toLocaleString("en-IN")}{" "}
+                        billed
+                      </span>
+                    </li>
+                  )
+                })}
+              </ul>
+            )}
           </section>
-
           <Separator />
 
-          <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]">
-            <section className="flex flex-col gap-3">
-              <h2 className="text-heading-xsmall text-heading">Bills</h2>
-              {billDocs.length === 0 ? (
-                <p className="rounded-lg border border-dashed px-4 py-6 text-center text-body-medium text-label">
-                  {status === "returned"
-                    ? "Everything on this receipt went back to the vendor, so there's nothing to bill."
-                    : "No bill yet. The vendor's bill links here when it quotes the PO number."}
-                </p>
-              ) : (
-                <ul className="flex flex-col divide-y rounded-lg border">
-                  {billDocs.map((link) => {
-                    const bill = bills.bills.find(
-                      (b) =>
-                        b.voucherNo === link.from.docNo &&
-                        b.status === "approved"
-                    )
-                    const total = linksFrom(links, link.from.docId)
-                      .filter((l) => l.to.docId === grn.id)
-                      .reduce((sum, l) => sum + l.qty, 0)
-                    return (
-                      <li
-                        key={link.from.docId}
-                        className="flex items-center justify-between gap-4 px-4 py-3"
-                      >
-                        {bill ? (
-                          <Link
-                            href={`/purchase-vouchers/${bill.id}?from=all`}
-                            className="rounded-sm text-(--aia-link) outline-none hover:underline focus-visible:shadow-focus-ring"
-                          >
-                            {link.from.docNo}
-                          </Link>
-                        ) : (
-                          <span>{link.from.docNo}</span>
-                        )}
-                        <span className="text-body-small text-label">
-                          {date(link.date)} ·{" "}
-                          {total.toLocaleString("en-IN")} billed
-                        </span>
-                      </li>
-                    )
-                  })}
-                </ul>
-              )}
-            </section>
-            <section className="flex flex-col gap-3">
-              <h2 className="text-heading-xsmall text-heading">Activity</h2>
-              <ol className="flex flex-col">
-                {grn.history.map((event, index) => (
-                  <li
-                    key={index}
-                    className="relative flex gap-3 pb-4 last:pb-0"
-                  >
-                    {index < grn.history.length - 1 && (
-                      <span
-                        aria-hidden
-                        className="absolute top-3 bottom-0 left-[3px] w-px bg-border"
-                      />
-                    )}
-                    <span
-                      aria-hidden
-                      className="mt-1.5 size-[7px] shrink-0 rounded-full bg-(--aia-icon-subtlest)"
-                    />
-                    <div className="flex min-w-0 flex-col">
-                      <span className="text-body-medium">{event.text}</span>
-                      <span className="text-body-small text-label">
-                        {event.by} · {format(event.at, "dd-MM-yyyy")}
-                      </span>
-                    </div>
-                  </li>
-                ))}
-              </ol>
-            </section>
-          </div>
+          <section className="flex flex-col gap-3">
+            <h2 className="text-heading-xsmall text-heading">Activity</h2>
+            <Activity history={grn.history} />
+          </section>
         </div>
       </main>
-    </div>
+    </RecordPanel>
   )
 }
 
@@ -368,7 +373,7 @@ function Fact({
 }) {
   return (
     <div className={cn("flex min-w-0 flex-col gap-1", className)}>
-      <dt className="text-body-small text-label">{label}</dt>
+      <dt className="text-label-small text-label">{label}</dt>
       <dd className="min-w-0 text-body-medium">{children}</dd>
     </div>
   )
