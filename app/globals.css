@@ -1,129 +1,486 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
+@import "./foundations.css";
 
 @custom-variant dark (&:is(.dark *));
 
+/*
+ * Tailwind reads the AIA Foundations (foundations.css). shadcn's names stay so
+ * components read as stock shadcn; each one points at a library token.
+ */
 @theme inline {
-    --font-heading: var(--font-sans);
-    --font-sans: var(--font-sans);
-    --color-sidebar-ring: var(--sidebar-ring);
-    --color-sidebar-border: var(--sidebar-border);
-    --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-    --color-sidebar-accent: var(--sidebar-accent);
-    --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-    --color-sidebar-primary: var(--sidebar-primary);
-    --color-sidebar-foreground: var(--sidebar-foreground);
-    --color-sidebar: var(--sidebar);
-    --color-chart-5: var(--chart-5);
-    --color-chart-4: var(--chart-4);
-    --color-chart-3: var(--chart-3);
-    --color-chart-2: var(--chart-2);
-    --color-chart-1: var(--chart-1);
-    --color-ring: var(--ring);
-    --color-input: var(--input);
-    --color-border: var(--border);
-    --color-destructive: var(--destructive);
-    --color-accent-foreground: var(--accent-foreground);
-    --color-accent: var(--accent);
-    --color-muted-foreground: var(--muted-foreground);
-    --color-muted: var(--muted);
-    --color-secondary-foreground: var(--secondary-foreground);
-    --color-secondary: var(--secondary);
-    --color-primary-foreground: var(--primary-foreground);
-    --color-primary: var(--primary);
-    --color-popover-foreground: var(--popover-foreground);
-    --color-popover: var(--popover);
-    --color-card-foreground: var(--card-foreground);
-    --color-card: var(--card);
-    --color-foreground: var(--foreground);
-    --color-background: var(--background);
-    --radius-sm: calc(var(--radius) * 0.6);
-    --radius-md: calc(var(--radius) * 0.8);
-    --radius-lg: var(--radius);
-    --radius-xl: calc(var(--radius) * 1.4);
-    --radius-2xl: calc(var(--radius) * 1.8);
-    --radius-3xl: calc(var(--radius) * 2.2);
-    --radius-4xl: calc(var(--radius) * 2.6);
+  --font-sans: var(--aia-font-family-body);
+  --font-heading: var(--aia-font-family-heading);
+  --font-mono: var(--aia-font-family-code);
+  --font-serif: var(--aia-font-family-reading);
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-hover: var(--aia-background-brand-bold-hovered);
+  --color-primary-edge: var(--aia-border-brand-bold);
+  --color-primary-pressed: var(--aia-background-brand-bold-pressed);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary-hover: var(--aia-background-brand-subtlest-hovered);
+  --color-secondary-pressed: var(--aia-background-brand-subtlest-pressed);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-subtle: var(--aia-background-danger);
+  --color-destructive-subtle-hover: var(--aia-background-danger-hovered);
+  --color-danger: var(--aia-border-danger);
+  --color-warning: var(--aia-icon-warning);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-input-hover: var(--input-hover);
+  --color-ring: var(--ring);
+  --color-heading: var(--heading);
+  --color-label: var(--label);
+  --color-icon: var(--aia-icon-subtle);
+  --color-table-header: var(--aia-background-table-header);
+  --color-table-column-line: var(--aia-border);
+  --color-control-bold: var(--aia-border-bold);
+  --color-hover: var(--aia-background-neutral-subtle-hovered);
+  --color-surface-hovered: var(--aia-elevation-surface-hovered);
+  --color-selected: var(--aia-background-selected);
+  --color-brand-edge: var(--aia-border-brand);
+  --color-disabled: var(--aia-background-disabled);
+  --color-blanket: var(--aia-blanket);
+  --color-tooltip: var(--aia-background-neutral-bold);
+  --color-tooltip-foreground: var(--aia-text-inverse);
+  --color-pressed: var(--aia-background-neutral-subtle-pressed);
+  --color-pressed-bold: var(--aia-background-neutral-pressed);
+  --color-chart-1: var(--aia-chart-categorical-1);
+  --color-chart-2: var(--aia-chart-categorical-2);
+  --color-chart-3: var(--aia-chart-categorical-3);
+  --color-chart-4: var(--aia-chart-categorical-4);
+  --color-chart-5: var(--aia-chart-categorical-5);
+  --color-sidebar: var(--aia-elevation-surface);
+  --color-sidebar-foreground: var(--aia-text);
+  --color-sidebar-primary: var(--aia-background-brand-bold);
+  --color-sidebar-primary-foreground: var(--aia-text-inverse);
+  --color-sidebar-accent: var(--aia-background-selected);
+  --color-sidebar-accent-foreground: var(--aia-text-selected);
+  --color-sidebar-border: var(--aia-border);
+  --color-sidebar-ring: var(--aia-border-focused);
+
+  /* Radius: library radius/* by element role. */
+  --radius-xs: var(--aia-radius-xsmall); /* tick marks, focus inner corners */
+  --radius-sm: var(--aia-radius-small); /* chips, menu items */
+  --radius-md: var(--aia-radius-medium); /* controls and buttons */
+  --radius-lg: var(--aia-radius-large); /* tables, panels, popovers, menus */
+  --radius-xl: var(--aia-radius-xlarge); /* dialogs */
+  --radius-2xl: var(--aia-radius-xxlarge);
+
+  /* Elevation: library effect styles. */
+  --shadow-raised: var(--aia-shadow-raised);
+  --shadow-overlay: var(--aia-shadow-overlay);
+  --shadow-overflow: var(--aia-shadow-overflow);
+  --shadow-focus-ring: var(--aia-shadow-focus-ring);
+  /* Text fields and dropdowns: the border turns blue plus a faint 2px halo.
+     The library's double ring stays on buttons, checkboxes and tabs. */
+  --shadow-focus-field: var(--aia-shadow-focus-field);
+  --shadow-control-raised: var(--aia-shadow-control-raised);
+  --shadow-control-glow: var(--aia-shadow-control-glow);
+  --shadow-control-pressed: var(--aia-shadow-control-pressed);
+
+  /* Density: h-control-large, h-row, px-cell … follow data-density. */
+  --spacing-control-small: var(--aia-size-control-small);
+  --spacing-control-medium: var(--aia-size-control-medium);
+  --spacing-control-large: var(--aia-size-control-large);
+  --spacing-row: var(--aia-size-row);
+  --spacing-row-header: var(--aia-size-row-header);
+  --spacing-cell: var(--aia-space-cell-inline);
+  --spacing-control-inline: var(--aia-space-control-inline);
+  --spacing-page: var(--aia-space-page-inset);
+  --spacing-stack: var(--aia-space-stack);
+  --spacing-top-bar: var(--aia-layout-top-bar);
+
+  --ease-standard: var(--aia-motion-easing-standard);
+  --ease-enter: var(--aia-motion-easing-enter);
+  --ease-exit: var(--aia-motion-easing-exit);
+
+  /* Type roles: one utility per library text style (text-heading-xsmall …). */
+  --text-heading-xxlarge: var(--aia-font-heading-xxlarge-size);
+  --text-heading-xxlarge--line-height: var(
+    --aia-font-heading-xxlarge-line-height
+  );
+  --text-heading-xxlarge--font-weight: var(--aia-font-heading-xxlarge-weight);
+  --text-heading-xxlarge--letter-spacing: var(
+    --aia-font-heading-xxlarge-letter-spacing
+  );
+  --text-heading-xlarge: var(--aia-font-heading-xlarge-size);
+  --text-heading-xlarge--line-height: var(
+    --aia-font-heading-xlarge-line-height
+  );
+  --text-heading-xlarge--font-weight: var(--aia-font-heading-xlarge-weight);
+  --text-heading-xlarge--letter-spacing: var(
+    --aia-font-heading-xlarge-letter-spacing
+  );
+  --text-heading-large: var(--aia-font-heading-large-size);
+  --text-heading-large--line-height: var(--aia-font-heading-large-line-height);
+  --text-heading-large--font-weight: var(--aia-font-heading-large-weight);
+  --text-heading-large--letter-spacing: var(
+    --aia-font-heading-large-letter-spacing
+  );
+  --text-heading-medium: var(--aia-font-heading-medium-size);
+  --text-heading-medium--line-height: var(
+    --aia-font-heading-medium-line-height
+  );
+  --text-heading-medium--font-weight: var(--aia-font-heading-medium-weight);
+  --text-heading-medium--letter-spacing: var(
+    --aia-font-heading-medium-letter-spacing
+  );
+  --text-heading-small: var(--aia-font-heading-small-size);
+  --text-heading-small--line-height: var(--aia-font-heading-small-line-height);
+  --text-heading-small--font-weight: var(--aia-font-heading-small-weight);
+  --text-heading-xsmall: var(--aia-font-heading-xsmall-size);
+  --text-heading-xsmall--line-height: var(
+    --aia-font-heading-xsmall-line-height
+  );
+  --text-heading-xsmall--font-weight: var(--aia-font-heading-xsmall-weight);
+  --text-heading-xxsmall: var(--aia-font-heading-xxsmall-size);
+  --text-heading-xxsmall--line-height: var(
+    --aia-font-heading-xxsmall-line-height
+  );
+  --text-heading-xxsmall--font-weight: var(--aia-font-heading-xxsmall-weight);
+  --text-body-large: var(--aia-font-body-large-size);
+  --text-body-large--line-height: var(--aia-font-body-large-line-height);
+  --text-body-large--font-weight: var(--aia-font-body-large-weight);
+  --text-body-medium: var(--aia-font-body-medium-size);
+  --text-body-medium--line-height: var(--aia-font-body-medium-line-height);
+  --text-body-medium--font-weight: var(--aia-font-body-medium-weight);
+  --text-body-medium-strong: var(--aia-font-body-medium-strong-size);
+  --text-body-medium-strong--line-height: var(
+    --aia-font-body-medium-strong-line-height
+  );
+  --text-body-medium-strong--font-weight: var(
+    --aia-font-body-medium-strong-weight
+  );
+  --text-body-small: var(--aia-font-body-small-size);
+  --text-body-small--line-height: var(--aia-font-body-small-line-height);
+  --text-body-small--font-weight: var(--aia-font-body-small-weight);
+  --text-body-small-strong: var(--aia-font-body-small-strong-size);
+  --text-body-small-strong--line-height: var(
+    --aia-font-body-small-strong-line-height
+  );
+  --text-body-small-strong--font-weight: var(
+    --aia-font-body-small-strong-weight
+  );
+  --text-label-medium: var(--aia-font-label-medium-size);
+  --text-label-medium--line-height: var(--aia-font-label-medium-line-height);
+  --text-label-medium--font-weight: var(--aia-font-label-medium-weight);
+  --text-label-small: var(--aia-font-label-small-size);
+  --text-label-small--line-height: var(--aia-font-label-small-line-height);
+  --text-label-small--font-weight: var(--aia-font-label-small-weight);
+  --text-metric-large: var(--aia-font-metric-large-size);
+  --text-metric-large--line-height: var(--aia-font-metric-large-line-height);
+  --text-metric-large--font-weight: var(--aia-font-metric-large-weight);
+  --text-metric-large--letter-spacing: var(
+    --aia-font-metric-large-letter-spacing
+  );
+  --text-metric-medium: var(--aia-font-metric-medium-size);
+  --text-metric-medium--line-height: var(--aia-font-metric-medium-line-height);
+  --text-metric-medium--font-weight: var(--aia-font-metric-medium-weight);
+  --text-metric-medium--letter-spacing: var(
+    --aia-font-metric-medium-letter-spacing
+  );
+  --text-metric-small: var(--aia-font-metric-small-size);
+  --text-metric-small--line-height: var(--aia-font-metric-small-line-height);
+  --text-metric-small--font-weight: var(--aia-font-metric-small-weight);
+  --text-code: var(--aia-font-code-size);
+  --text-code--line-height: var(--aia-font-code-line-height);
+  --text-code--font-weight: var(--aia-font-code-weight);
 }
 
+/*
+  Proposed for Foundations (not in foundations.css yet): the ground a record
+  sheet sits on, e.g. the All bills record panel. A soft blue (Mist), a touch deeper
+  and clearer than brand-subtlest, so the white sheet lifts off it without a
+  shadow. Dark: a deep navy just below surface-sunken.
+
+  Table tints (24 Nov): hover, header and selected/ground share the brand hue
+  (267°) and deepen with the state, so a hovered row reads as a lighter
+  selected row and the header sits between the two.
+    row hover        #f6f8fd  oklch(97.8% 0.007 267)
+    table header     #f0f4fc  oklch(96.6% 0.012 267)
+    selected/ground  #e7edfc  oklch(94.6% 0.021 267)
+  Steps ~1.2 / 2 L apart so each state is visible (24 Nov, second pass).
+*/
 :root {
-    --background: oklch(1 0 0);
-    --foreground: oklch(0.145 0 0);
-    --card: oklch(1 0 0);
-    --card-foreground: oklch(0.145 0 0);
-    --popover: oklch(1 0 0);
-    --popover-foreground: oklch(0.145 0 0);
-    --primary: oklch(0.205 0 0);
-    --primary-foreground: oklch(0.985 0 0);
-    --secondary: oklch(0.97 0 0);
-    --secondary-foreground: oklch(0.205 0 0);
-    --muted: oklch(0.97 0 0);
-    --muted-foreground: oklch(0.556 0 0);
-    --accent: oklch(0.97 0 0);
-    --accent-foreground: oklch(0.205 0 0);
-    --destructive: oklch(0.577 0.245 27.325);
-    --border: oklch(0.922 0 0);
-    --input: oklch(0.922 0 0);
-    --ring: oklch(0.708 0 0);
-    --chart-1: oklch(0.87 0 0);
-    --chart-2: oklch(0.556 0 0);
-    --chart-3: oklch(0.439 0 0);
-    --chart-4: oklch(0.371 0 0);
-    --chart-5: oklch(0.269 0 0);
-    --radius: 0.625rem;
-    --sidebar: oklch(0.985 0 0);
-    --sidebar-foreground: oklch(0.145 0 0);
-    --sidebar-primary: oklch(0.205 0 0);
-    --sidebar-primary-foreground: oklch(0.985 0 0);
-    --sidebar-accent: oklch(0.97 0 0);
-    --sidebar-accent-foreground: oklch(0.205 0 0);
-    --sidebar-border: oklch(0.922 0 0);
-    --sidebar-ring: oklch(0.708 0 0);
+  --aia-elevation-surface-ground: #e7edfc;
+  --aia-background-table-header: #f0f4fc;
+  --aia-background-table-row-hovered: #f6f8fd;
+}
+.dark {
+  --aia-elevation-surface-ground: #0f1420;
+  --aia-background-table-row-hovered: var(--aia-elevation-surface-hovered);
 }
 
+/* shadcn semantic names → AIA Foundations tokens. Dark follows automatically. */
+:root,
 .dark {
-    --background: oklch(0.145 0 0);
-    --foreground: oklch(0.985 0 0);
-    --card: oklch(0.205 0 0);
-    --card-foreground: oklch(0.985 0 0);
-    --popover: oklch(0.205 0 0);
-    --popover-foreground: oklch(0.985 0 0);
-    --primary: oklch(0.922 0 0);
-    --primary-foreground: oklch(0.205 0 0);
-    --secondary: oklch(0.269 0 0);
-    --secondary-foreground: oklch(0.985 0 0);
-    --muted: oklch(0.269 0 0);
-    --muted-foreground: oklch(0.708 0 0);
-    --accent: oklch(0.269 0 0);
-    --accent-foreground: oklch(0.985 0 0);
-    --destructive: oklch(0.704 0.191 22.216);
-    --border: oklch(1 0 0 / 10%);
-    --input: oklch(1 0 0 / 15%);
-    --ring: oklch(0.556 0 0);
-    --chart-1: oklch(0.87 0 0);
-    --chart-2: oklch(0.556 0 0);
-    --chart-3: oklch(0.439 0 0);
-    --chart-4: oklch(0.371 0 0);
-    --chart-5: oklch(0.269 0 0);
-    --sidebar: oklch(0.205 0 0);
-    --sidebar-foreground: oklch(0.985 0 0);
-    --sidebar-primary: oklch(0.488 0.243 264.376);
-    --sidebar-primary-foreground: oklch(0.985 0 0);
-    --sidebar-accent: oklch(0.269 0 0);
-    --sidebar-accent-foreground: oklch(0.985 0 0);
-    --sidebar-border: oklch(1 0 0 / 10%);
-    --sidebar-ring: oklch(0.556 0 0);
+  --background: var(--aia-elevation-surface);
+  --foreground: var(--aia-text);
+  --card: var(--aia-elevation-surface);
+  --card-foreground: var(--aia-text);
+  --popover: var(--aia-elevation-surface-overlay);
+  --popover-foreground: var(--aia-text);
+  --primary: var(--aia-background-brand-bold);
+  --primary-foreground: var(--aia-text-inverse);
+  --secondary: var(--aia-background-brand-subtlest);
+  --secondary-foreground: var(--aia-text-brand);
+  --muted: var(--aia-elevation-surface-sunken);
+  --muted-foreground: var(--aia-text-subtlest);
+  --accent: var(--aia-background-neutral-subtle-hovered);
+  --accent-foreground: var(--aia-text);
+  --destructive: var(--aia-text-danger);
+  --border: var(--aia-border);
+  --input: var(--aia-border-control);
+  --input-hover: var(--aia-border-bold);
+  --ring: var(--aia-border-focused);
+  --heading: var(--aia-text-brand);
+  --label: var(--aia-text-subtle);
+  --radius: var(--aia-radius-medium);
 }
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
-    }
+    @apply border-border outline-ring;
+  }
   body {
-    @apply bg-background text-foreground;
-    }
+    @apply bg-background text-body-medium text-foreground;
+  }
   html {
     @apply font-sans;
-    }
+  }
+  /* No rubber-band bounce past the page's edges. */
+  html,
+  body {
+    overscroll-behavior: none;
+  }
+  /* Money, quantities, dates and GSTINs must line up in columns. */
+  input,
+  td,
+  [data-slot="input-group"] {
+    font-variant-numeric: tabular-nums;
+  }
+  /* Table side-scroll bar: the thumb is a draggable neutral control, the
+     track reads as part of the table (same fill as the header row). */
+  [data-slot="table-container"] {
+    scrollbar-color: var(--aia-background-neutral-pressed)
+      var(--color-table-header);
+  }
+}
+
+/*
+  Reading skin: a posted voucher read through its own form (the All bills
+  record panel, after AIA 2.0's record and Mercury's bill). Reading and
+  editing share one layout: nothing moves when Edit is pressed. Values sit
+  exactly where the input will put them; only the chrome changes — borders
+  and fills fade in, editing tools fade up in the space they already held.
+*/
+[data-record-form] {
+  --record-in: 200ms cubic-bezier(0.22, 1, 0.36, 1);
+  --record-out: 150ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* The controls themselves: chrome fades, text stays put. */
+[data-record-form]
+  :is(
+    input:not([type="checkbox"]):not([type="radio"]),
+    textarea,
+    [data-slot="select-trigger"],
+    [data-slot="combobox-trigger"],
+    [data-slot="popover-trigger"],
+    [data-slot="input-group"],
+    [data-slot="popover-anchor"]
+  ) {
+  transition:
+    border-color var(--record-in),
+    background-color var(--record-in),
+    box-shadow var(--record-in),
+    padding 300ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+[data-reading]
+  :is(
+    input:not([type="checkbox"]):not([type="radio"]),
+    textarea,
+    [data-slot="select-trigger"],
+    [data-slot="combobox-trigger"],
+    [data-slot="popover-trigger"],
+    [data-slot="input-group"],
+    [data-slot="popover-anchor"]
+  ) {
+  border-color: transparent !important;
+  background-color: transparent !important;
+  box-shadow: none !important;
+  cursor: default;
+  transition-duration: 150ms;
+}
+[data-reading]
+  :is(
+    input,
+    textarea,
+    [role="combobox"],
+    [data-slot="popover-trigger"],
+    [data-slot="badge"],
+    [role="radio"],
+    [role="checkbox"]
+  ) {
+  pointer-events: none;
+}
+
+/* Editing tools keep their space while reading, so showing them moves
+   nothing: they fade up where they already are. */
+[data-record-form]
+  :is(
+    [data-slot="select-trigger"],
+    [data-slot="combobox-trigger"],
+    [data-slot="popover-trigger"],
+    [data-slot="input-group-addon"]
+  )
+  svg,
+[data-record-form] :is(input, textarea)::placeholder,
+[data-record-form] [data-placeholder],
+[data-record-form] [data-slot="button"],
+[data-record-form] [data-slot="dropdown-menu-trigger"]:not([data-chip]),
+[data-record-form] [data-slot="checkbox"],
+[data-record-form] button[aria-label^="Clear"],
+[data-record-form]
+  [data-slot="tooltip-trigger"]:is([aria-label^="Add"], [aria-label^="Remove"]) {
+  transition:
+    opacity var(--record-in),
+    color var(--record-in),
+    visibility 0s;
+}
+[data-reading]
+  :is(
+    [data-slot="select-trigger"],
+    [data-slot="combobox-trigger"],
+    [data-slot="popover-trigger"],
+    [data-slot="input-group-addon"]
+  )
+  svg,
+[data-reading] [data-placeholder],
+[data-reading] [data-slot="button"],
+[data-reading] [data-slot="dropdown-menu-trigger"]:not([data-chip]),
+[data-reading] [data-slot="checkbox"],
+[data-reading] button[aria-label^="Clear"],
+[data-reading]
+  [data-slot="tooltip-trigger"]:is([aria-label^="Add"], [aria-label^="Remove"]) {
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity var(--record-out),
+    color var(--record-out),
+    visibility 0s linear 150ms;
+}
+/* Read, a value starts on its label's edge (and an amount ends on its
+   column's), not indented inside a box that isn't drawn; Edit slides each
+   back into its box. */
+[data-record-form] [data-slot="input-group-control"] {
+  transition: padding 300ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+[data-reading]
+  :is(
+    input:not([type="checkbox"]):not([type="radio"]),
+    textarea,
+    [data-slot="select-trigger"],
+    [data-slot="combobox-trigger"],
+    [data-slot="popover-trigger"],
+    [data-slot="input-group-control"]
+  ) {
+  padding-inline: 0 !important;
+}
+
+/* A line table's Add/Delete strip folds away while reading. */
+[data-record-form] [data-line-footer] {
+  max-height: 4rem;
+  overflow: hidden;
+  transition:
+    max-height var(--record-in),
+    padding var(--record-in),
+    border-color var(--record-in);
+}
+[data-reading] [data-line-footer] {
+  max-height: 0;
+  padding-block: 0;
+  border-top-color: transparent;
+  transition-duration: 150ms;
+}
+[data-reading] :is(input, textarea)::placeholder {
+  color: transparent;
+}
+[data-reading] textarea {
+  resize: none;
+}
+
+/*
+  Edit: the boxes draw in as a wave down the form, in reading order. Each
+  border lights brand with a soft ring, then settles to its resting colour;
+  the field's tools slide in just behind it. The value text never moves.
+  --record-delay is set per field by the form (purchase-voucher-form).
+*/
+[data-record-form][data-motion="in"] [data-record-frame] {
+  transition: padding 300ms cubic-bezier(0.22, 1, 0.36, 1);
+  animation: record-frame-in 640ms both;
+  animation-delay: var(--record-delay, 0ms);
+}
+[data-record-form][data-motion="in"]
+  :is(
+    [data-slot="select-trigger"],
+    [data-slot="combobox-trigger"],
+    [data-slot="popover-trigger"],
+    [data-slot="input-group-addon"]
+  )
+  svg,
+[data-record-form][data-motion="in"] [data-placeholder],
+[data-record-form][data-motion="in"] button[aria-label^="Clear"] {
+  transition: none;
+  animation: record-tool-in 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(var(--record-delay, 0ms) + 140ms);
+}
+@keyframes record-frame-in {
+  0% {
+    border-color: transparent;
+    background-color: transparent;
+    box-shadow: 0 0 0 0 transparent;
+    animation-timing-function: cubic-bezier(0.33, 1, 0.68, 1);
+  }
+  38% {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px color-mix(in oklab, var(--primary) 16%, transparent);
+    animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1);
+  }
+}
+@keyframes record-tool-in {
+  from {
+    opacity: 0;
+    transform: translateX(-6px);
+  }
+}
+
+/* Save or Cancel: the same wave, quicker, the boxes folding back to text. */
+[data-record-form][data-motion="out"] [data-record-frame] {
+  transition-delay: calc(var(--record-delay, 0ms) * 0.35);
+  transition-duration: 220ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-record-form],
+  [data-record-form] * {
+    transition-duration: 0s !important;
+    transition-delay: 0s !important;
+    animation: none !important;
+  }
 }

@@ -1,15 +1,26 @@
-import { Geist, Geist_Mono } from "next/font/google"
+import type { Metadata } from "next"
+import { IBM_Plex_Mono, Open_Sans } from "next/font/google"
 
 import "./globals.css"
+import { cn } from "@/lib/utils"
 import { ThemeProvider } from "@/components/theme-provider"
-import { cn } from "@/lib/utils";
+import { BillsProvider } from "@/components/purchases/bills-provider"
+import { SyncDialogProvider } from "@/components/purchases/sync-dialog"
+import { OrdersProvider } from "@/components/purchase-orders/orders-provider"
+import { SalesOrdersProvider } from "@/components/sales-orders/orders-provider"
+import { Toaster } from "@/components/ui/sonner"
+import { TooltipProvider } from "@/components/ui/tooltip"
 
-const geist = Geist({subsets:['latin'],variable:'--font-sans'})
-
-const fontMono = Geist_Mono({
+const fontSans = Open_Sans({ subsets: ["latin"], variable: "--font-sans" })
+const fontMono = IBM_Plex_Mono({
   subsets: ["latin"],
+  weight: ["400", "500"],
   variable: "--font-mono",
 })
+
+export const metadata: Metadata = {
+  title: { default: "Purchase Vouchers", template: "%s · Purchase Vouchers" },
+}
 
 export default function RootLayout({
   children,
@@ -18,12 +29,24 @@ export default function RootLayout({
 }>) {
   return (
     <html
-      lang="en"
+      lang="en-IN"
       suppressHydrationWarning
-      className={cn("antialiased", fontMono.variable, "font-sans", geist.variable)}
+      className={cn("antialiased", fontSans.variable, fontMono.variable)}
     >
       <body>
-        <ThemeProvider>{children}</ThemeProvider>
+        <ThemeProvider defaultTheme="light">
+          <TooltipProvider>
+            {/* Above the routes, so bills survive moving between pages. */}
+            <BillsProvider>
+              <OrdersProvider>
+                <SalesOrdersProvider>
+                  <SyncDialogProvider>{children}</SyncDialogProvider>
+                </SalesOrdersProvider>
+              </OrdersProvider>
+            </BillsProvider>
+          </TooltipProvider>
+          <Toaster />
+        </ThemeProvider>
       </body>
     </html>
   )
