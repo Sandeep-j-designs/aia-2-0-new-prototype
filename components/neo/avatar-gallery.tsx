@@ -11,6 +11,7 @@ import {
 } from "./avatar"
 
 const STATES: NeoAvatarState[] = [
+  "resting",
   "idle",
   "listening",
   "thinking",
@@ -22,7 +23,8 @@ const STATES: NeoAvatarState[] = [
 
 /** When each state shows, in a run's own words. */
 const WHEN: Record<NeoAvatarState, string> = {
-  idle: "Nothing running",
+  resting: "Neo isn't open",
+  idle: "Open, nothing running",
   listening: "You're typing",
   thinking: "Reading and deciding",
   working: "Making or changing records",
@@ -32,6 +34,7 @@ const WHEN: Record<NeoAvatarState, string> = {
 }
 
 const VARIANTS: { id: NeoAvatarVariant; name: string; note: string }[] = [
+  { id: "living", name: "D · Living N", note: "The N's strokes are the face" },
   { id: "mark", name: "A · The mark", note: "The N comes alive" },
   { id: "eyes", name: "B · Eyes", note: "Two eyes on the tile" },
   { id: "stamp", name: "C · Stamp", note: "A rubber stamp with a face" },
@@ -47,7 +50,7 @@ const CYCLE_MS = 2600
 export function NeoAvatarGallery() {
   const [state, setState] = React.useState<NeoAvatarState>("idle")
   const [cycle, setCycle] = React.useState(true)
-  const [inContext, setInContext] = React.useState<NeoAvatarVariant>("eyes")
+  const [inContext, setInContext] = React.useState<NeoAvatarVariant>("living")
 
   React.useEffect(() => {
     if (!cycle) return
@@ -63,8 +66,9 @@ export function NeoAvatarGallery() {
       <header className="flex flex-col gap-1">
         <h1 className="text-heading-small">Neo avatar</h1>
         <p className="max-w-[640px] text-body-medium text-subtle">
-          Three directions, one face per run state. It moves when the state
-          changes; only thinking and working loop, while they last.
+          D is the worked-out direction; A to C stay below for comparison. One
+          face per run state. It moves when the state changes; only thinking and
+          working loop, while they last.
         </p>
       </header>
 
@@ -106,6 +110,15 @@ export function NeoAvatarGallery() {
           Cycle through states
         </label>
       </div>
+
+      <Hero state={state} />
+
+      <Section
+        title="How it's built"
+        note="One set of strokes, four jobs. The face never stops being the logo."
+      >
+        <Construction />
+      </Section>
 
       <Section
         title="Every size"
@@ -259,6 +272,7 @@ function InPlace({
   state: NeoAvatarState
 }) {
   const line: Record<NeoAvatarState, string> = {
+    resting: "Ask Neo",
     idle: "Ask Neo",
     listening: "Ask Neo",
     thinking: "Reading 8 bills…",
@@ -394,5 +408,155 @@ function LookDemo() {
         )}
       </div>
     </div>
+  )
+}
+
+/** D large, following the pointer, with the reasons beside it. */
+function Hero({ state }: { state: NeoAvatarState }) {
+  const ref = React.useRef<HTMLDivElement>(null)
+  const [look, setLook] = React.useState({ x: 0, y: 0 })
+  const [waking, setWaking] = React.useState<NeoAvatarState | null>(null)
+  const timer = React.useRef<number | undefined>(undefined)
+
+  const onMove = (e: React.PointerEvent) => {
+    const r = ref.current?.getBoundingClientRect()
+    if (!r) return
+    const clamp = (n: number) => Math.max(-1, Math.min(1, n))
+    setLook({
+      x: clamp((e.clientX - (r.left + r.width / 2)) / 220),
+      y: clamp((e.clientY - (r.top + r.height / 2)) / 160),
+    })
+  }
+
+  const wake = () => {
+    window.clearTimeout(timer.current)
+    setWaking("resting")
+    timer.current = window.setTimeout(() => setWaking("idle"), 900)
+    window.setTimeout(() => setWaking(null), 2400)
+  }
+  React.useEffect(() => () => window.clearTimeout(timer.current), [])
+
+  const shown = waking ?? state
+  return (
+    <section
+      onPointerMove={onMove}
+      onPointerLeave={() => setLook({ x: 0, y: 0 })}
+      className="grid overflow-hidden rounded-xl border border-border bg-background lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]"
+    >
+      <div
+        ref={ref}
+        className="flex flex-col items-center justify-center gap-6 border-b border-border bg-muted px-6 py-10 lg:border-r lg:border-b-0"
+      >
+        <NeoAvatar variant="living" state={shown} size={160} lookAt={look} />
+        <div className="flex flex-col items-center gap-1 text-center">
+          <span className="text-body-medium-strong">
+            {STATE_WORDS[shown][0].toUpperCase() + STATE_WORDS[shown].slice(1)}
+          </span>
+          <span className="text-body-small text-subtle">{WHEN[shown]}</span>
+        </div>
+        <button
+          type="button"
+          onClick={wake}
+          className="hover:bg-background-hover h-9 rounded-md border border-border bg-background px-4 text-body-small-strong"
+        >
+          Wake Neo
+        </button>
+      </div>
+      <div className="flex flex-col gap-5 p-6 lg:p-8">
+        <div className="flex flex-col gap-1">
+          <span className="text-body-small text-subtle">D · Living N</span>
+          <h2 className="text-heading-medium">The logo is the face</h2>
+        </div>
+        <dl className="grid gap-4 sm:grid-cols-2">
+          {REASONS.map(([title, body]) => (
+            <div key={title} className="flex flex-col gap-1">
+              <dt className="text-body-medium-strong">{title}</dt>
+              <dd className="text-body-small text-subtle">{body}</dd>
+            </div>
+          ))}
+        </dl>
+      </div>
+    </section>
+  )
+}
+
+const REASONS: [string, string][] = [
+  [
+    "The N wakes up",
+    "At rest Neo is the plain mark. Opened, the diagonal pulls back and the two stems become eyes. A face, without a second logo.",
+  ],
+  [
+    "It ticks, like an accountant",
+    "When a run finishes, the same two strokes swing into a tick: the mark every auditor puts against a checked entry.",
+  ],
+  [
+    "It reads line by line",
+    "Working, the eyes drop and follow a line sweeping under them: a finger running down a ledger, not a spinner.",
+  ],
+  [
+    "It looks where the work is",
+    "The eyes follow what's happening and glance at a record when it opens; the near eye grows a touch, for depth.",
+  ],
+  [
+    "Quiet unless something changes",
+    "It blinks on a change of state and now and then. Only thinking and working loop. Reduced motion keeps the poses.",
+  ],
+  [
+    "Cut for 16px",
+    "Below 20px the strokes get heavier and sit wider; the reading line and highlight drop out. Same blue and white in both themes.",
+  ],
+]
+
+/** The story in frames: the N, awake, reading, ticked. */
+function Construction() {
+  const frames: {
+    state: NeoAvatarState
+    title: string
+    body: string
+    doneAs?: "tick" | "smile"
+  }[] = [
+    {
+      state: "resting",
+      title: "The mark",
+      body: "Two stems and a diagonal, on a squircle.",
+    },
+    {
+      state: "idle",
+      title: "Awake",
+      body: "Diagonal retracts; stems shorten, thicken and close in.",
+    },
+    {
+      state: "working",
+      title: "Reading",
+      body: "Eyes drop and track the line under them.",
+    },
+    {
+      state: "done",
+      title: "Ticked",
+      body: "Left stem becomes the short arm, right the long.",
+      doneAs: "tick",
+    },
+  ]
+  return (
+    <ol className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      {frames.map((f, i) => (
+        <li
+          key={f.title}
+          className="flex flex-col gap-4 rounded-xl border border-border bg-background p-5"
+        >
+          <span className="text-subtlest text-body-small">Step {i + 1}</span>
+          <NeoAvatar
+            variant="living"
+            state={f.state}
+            size={72}
+            doneAs={f.doneAs}
+          />
+          <div className="flex flex-col gap-1">
+            <span className="text-body-medium-strong">{f.title}</span>
+            <span className="text-body-small text-subtle">{f.body}</span>
+          </div>
+        </li>
+      ))}
+    </ol>
   )
 }

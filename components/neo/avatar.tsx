@@ -16,11 +16,14 @@ import { cn } from "@/lib/utils"
  * while they last, because that is the "busy" signal the spinner used to
  * give. Reduced motion keeps the poses and drops every loop.
  *
- * Three directions live here for the /dev/neo-avatar gallery:
+ * Four directions live here for the /dev/neo-avatar gallery:
  * A `mark` (the N comes alive), B `eyes` (eyes on the tile),
- * C `stamp` (a rubber stamp with a face).
+ * C `stamp` (a rubber stamp with a face) and D `living`, the worked-out
+ * one: the N's strokes are the face.
  */
 export type NeoAvatarState =
+  /** Neo isn't open: the plain mark. Only D draws it differently. */
+  | "resting"
   | "idle"
   | "listening"
   | "thinking"
@@ -29,7 +32,7 @@ export type NeoAvatarState =
   | "done"
   | "failed"
 
-export type NeoAvatarVariant = "mark" | "eyes" | "stamp"
+export type NeoAvatarVariant = "mark" | "eyes" | "stamp" | "living"
 
 export type NeoAvatarProps = {
   state?: NeoAvatarState
@@ -40,6 +43,8 @@ export type NeoAvatarProps = {
   lookAt?: { x: number; y: number }
   className?: string
   label?: string
+  /** D only: hold "done" on the tick, or on the smile, instead of playing both. */
+  doneAs?: "tick" | "smile"
 }
 
 /**
@@ -63,8 +68,16 @@ export function NeoAvatar({
   lookAt,
   className,
   label,
+  doneAs,
 }: NeoAvatarProps) {
-  const Face = variant === "mark" ? Mark : variant === "stamp" ? Stamp : Eyes
+  const Face =
+    variant === "mark"
+      ? Mark
+      : variant === "stamp"
+        ? Stamp
+        : variant === "living"
+          ? Living
+          : Eyes
   return (
     <span
       role="img"
@@ -73,7 +86,7 @@ export function NeoAvatar({
       style={{ width: size, height: size }}
     >
       <svg viewBox="0 0 32 32" width={size} height={size} overflow="visible">
-        <Face state={state} lookAt={lookAt} />
+        <Face state={state} lookAt={lookAt} size={size} doneAs={doneAs} />
       </svg>
       {state === "needs-you" && <Badge size={size} />}
     </span>
@@ -81,6 +94,7 @@ export function NeoAvatar({
 }
 
 export const STATE_WORDS: Record<NeoAvatarState, string> = {
+  resting: "at rest",
   idle: "ready",
   listening: "listening",
   thinking: "thinking",
@@ -92,7 +106,7 @@ export const STATE_WORDS: Record<NeoAvatarState, string> = {
 
 /** The "needs you" dot: amber, ringed in the page colour so it cuts out. */
 function Badge({ size }: { size: number }) {
-  const d = Math.max(6, Math.round(size * 0.3))
+  const d = Math.min(16, Math.max(6, Math.round(size * 0.3)))
   return (
     <motion.span
       aria-hidden
@@ -112,7 +126,12 @@ function Badge({ size }: { size: number }) {
   )
 }
 
-type FaceProps = { state: NeoAvatarState; lookAt?: { x: number; y: number } }
+type FaceProps = {
+  state: NeoAvatarState
+  lookAt?: { x: number; y: number }
+  size: number
+  doneAs?: "tick" | "smile"
+}
 
 /** The rounded tile every direction but the stamp stands on. */
 function Tile({ state }: { state: NeoAvatarState }) {
@@ -167,6 +186,7 @@ type EyePose = {
 }
 
 const EYE_POSES: Record<NeoAvatarState, EyePose> = {
+  resting: { x: 0, y: 0, w: 4, h: 9 },
   idle: { x: 0, y: 0, w: 4, h: 9 },
   listening: { x: 0, y: -1, w: 4.2, h: 10 },
   thinking: { x: 2.4, y: -3, w: 3.8, h: 7 },
@@ -483,6 +503,351 @@ function Stamp({ state, lookAt }: FaceProps) {
           )}
         </motion.g>
       </motion.g>
+    </>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// D. Living N: the worked-out direction.
+//
+// The idea: the N's two stems *are* Neo's eyes. At rest Neo is the logo.
+// When it's opened, the diagonal retracts and the stems shorten into eyes:
+// the mark wakes up. Every expression is built from those same strokes, so
+// the face never stops being the brand:
+//
+//   resting  → the N
+//   idle     → two eyes, blinking now and then, looking where things happen
+//   thinking → glance up, one eye narrower: weighing something
+//   working  → eyes down, reading along a line that sweeps under them,
+//              the way an accountant runs a finger down a ledger
+//   needs-you→ eyes wide at you, a double blink, the amber dot
+//   done     → the two strokes swing into a tick (an auditor's tick mark),
+//              then settle into a smile
+//   failed   → the strokes lie flat and droop; the tile turns red; one shake
+//
+// Built on a 32-unit grid with a squircle tile. Below 20px it switches to a
+// small-size cut: heavier strokes, wider set, no reading line or highlight.
+
+/** One stroke of the N: a centred line, moved, turned and resized. */
+type Stroke = {
+  /** Centre. */
+  x: number
+  y: number
+  /** Length between the round caps. */
+  l: number
+  /** Thickness. */
+  w: number
+  /** Degrees, clockwise. */
+  r: number
+  o?: number
+}
+
+type LivingPose = {
+  left: Stroke
+  right: Stroke
+  diagonal: boolean
+  /** Happy squint arcs over the eyes. */
+  smile?: boolean
+}
+
+const N_W = 3.6
+const POSE_N: LivingPose = {
+  left: { x: 10, y: 16, l: 13, w: N_W, r: 0 },
+  right: { x: 22, y: 16, l: 13, w: N_W, r: 0 },
+  diagonal: true,
+}
+const eyes = (l: number, w = 4.6, dy = 0, gap = 4): LivingPose => ({
+  left: { x: 16 - gap, y: 16 + dy, l, w, r: 0 },
+  right: { x: 16 + gap, y: 16 + dy, l, w, r: 0 },
+  diagonal: false,
+})
+/** The tick: the left stroke is the short arm, the right the long one. */
+const POSE_TICK: LivingPose = {
+  left: { x: 11.75, y: 19.25, l: 6.4, w: N_W, r: -45 },
+  right: { x: 18.5, y: 16.25, l: 13.8, w: N_W, r: 40.6 },
+  diagonal: false,
+}
+
+const LIVING_POSES: Record<Exclude<NeoAvatarState, "done">, LivingPose> = {
+  resting: POSE_N,
+  idle: eyes(4.8),
+  listening: eyes(5.6, 4.6, -0.6),
+  thinking: {
+    left: { x: 14.2, y: 13.4, l: 3.4, w: 4.4, r: 0 },
+    right: { x: 22.2, y: 13.4, l: 4.8, w: 4.4, r: 0 },
+    diagonal: false,
+  },
+  working: eyes(3.2, 4.6, 2.4),
+  "needs-you": eyes(6, 5, -0.4),
+  failed: {
+    left: { x: 12, y: 17.6, l: 3.6, w: 3.2, r: 78 },
+    right: { x: 20, y: 17.6, l: 3.6, w: 3.2, r: 102 },
+    diagonal: false,
+  },
+}
+
+const SQUIRCLE =
+  "M0 16C0 3.2 3.2 0 16 0C28.8 0 32 3.2 32 16C32 28.8 28.8 32 16 32C3.2 32 0 28.8 0 16Z"
+
+/**
+ * Strokes turn about their own centre, which sits at (0, 0) of their group.
+ * Motion writes its own transform-origin, so set it through originX/Y.
+ */
+const ORIGIN = { transformBox: "view-box", originX: 0, originY: 0 } as const
+
+const MORPH: Transition = { type: "spring", stiffness: 340, damping: 26 }
+const TICK: Transition = { type: "spring", stiffness: 260, damping: 19 }
+
+/** A blink now and then, one on every change of state, two to call you. */
+function useLivingBlink(state: NeoAvatarState, reduce: boolean | null) {
+  const [shut, setShut] = React.useState(false)
+  const timers = React.useRef<number[]>([])
+  const blink = React.useCallback((times = 1) => {
+    for (let i = 0; i < times; i++) {
+      timers.current.push(
+        window.setTimeout(() => setShut(true), i * 260),
+        window.setTimeout(() => setShut(false), i * 260 + 90)
+      )
+    }
+  }, [])
+  const awake =
+    state === "idle" || state === "listening" || state === "needs-you"
+  React.useEffect(() => {
+    if (reduce) return
+    const list = timers.current
+    if (awake || state === "thinking" || state === "working")
+      blink(state === "needs-you" ? 2 : 1)
+    if (!awake) return
+    let t: number
+    const next = () => {
+      t = window.setTimeout(
+        () => {
+          blink(Math.random() < 0.18 ? 2 : 1)
+          next()
+        },
+        3200 + Math.random() * 3600
+      )
+    }
+    next()
+    return () => {
+      window.clearTimeout(t)
+      list.forEach(window.clearTimeout)
+      list.length = 0
+    }
+  }, [state, awake, reduce, blink])
+  return shut
+}
+
+function Living({ state, lookAt, size, doneAs }: FaceProps) {
+  const reduce = useReducedMotion()
+  const small = size <= 20
+  const shut = useLivingBlink(state, reduce)
+
+  // Done plays tick → smile, unless told to hold one.
+  // Each change of state is a new episode; the smile belongs to one.
+  const [prev, setPrev] = React.useState(state)
+  const [episode, setEpisode] = React.useState(0)
+  if (prev !== state) {
+    setPrev(state)
+    setEpisode((e) => e + 1)
+  }
+  const [smiledIn, setSmiledIn] = React.useState(-1)
+  React.useEffect(() => {
+    if (state !== "done" || doneAs || reduce) return
+    const t = window.setTimeout(() => setSmiledIn(episode), 1100)
+    return () => window.clearTimeout(t)
+  }, [state, doneAs, reduce, episode])
+  const smiling = smiledIn === episode
+  const doneSmile = doneAs ? doneAs === "smile" : smiling
+
+  let pose: LivingPose =
+    state === "done"
+      ? doneSmile
+        ? { ...eyes(4.8), smile: true }
+        : POSE_TICK
+      : LIVING_POSES[state]
+
+  // Small cut: heavier, set wider apart, so the face survives 16px.
+  if (small && !pose.diagonal && state !== "done" && state !== "failed") {
+    const widen = (s: Stroke, dir: number): Stroke => ({
+      ...s,
+      x: s.x + dir * 0.6,
+      w: s.w * 1.18,
+    })
+    pose = { ...pose, left: widen(pose.left, -1), right: widen(pose.right, 1) }
+  }
+
+  // Gaze, with a little perspective: the eye on the near side grows.
+  const follows =
+    state === "idle" ||
+    state === "listening" ||
+    state === "needs-you" ||
+    (state === "done" && doneSmile)
+  const gx = follows && lookAt ? lookAt.x : 0
+  const gy = follows && lookAt ? lookAt.y : 0
+  const near = (s: Stroke, side: number): Stroke => ({
+    ...s,
+    l: s.l * (1 + side * gx * 0.14),
+  })
+  const left = near(pose.left, -1)
+  const right = near(pose.right, 1)
+
+  // Loops: thinking drifts its gaze; working reads along a line.
+  const reading = state === "working" && !reduce
+  const READ: Transition = {
+    duration: 1.5,
+    repeat: Infinity,
+    ease: "easeInOut",
+  }
+  const face: TargetAndTransition = reduce
+    ? { x: gx * 2.6, y: gy * 2 }
+    : state === "thinking"
+      ? {
+          x: [0, -3.4, -3.4, 0, 0],
+          y: 0,
+          transition: {
+            x: {
+              duration: 3.6,
+              times: [0, 0.25, 0.5, 0.75, 1],
+              repeat: Infinity,
+              ease: "easeInOut",
+            },
+          },
+        }
+      : reading
+        ? { x: [-1.8, 1.8, -1.8], y: 0, transition: { x: READ } }
+        : state === "failed"
+          ? {
+              x: [0, -1.6, 1.6, -1, 0],
+              y: 0,
+              transition: { x: { duration: 0.42, ease: "easeOut" } },
+            }
+          : { x: gx * 2.6, y: gy * 2, transition: SOFT }
+
+  const strokeTransition = state === "done" ? TICK : MORPH
+  const line = (s: Stroke, key: string) => (
+    <motion.g
+      key={key}
+      style={ORIGIN}
+      initial={false}
+      animate={{ x: s.x, y: s.y, rotate: s.r }}
+      transition={strokeTransition}
+    >
+      <motion.g
+        style={ORIGIN}
+        initial={false}
+        animate={{ scaleY: shut && !pose.diagonal ? 0.1 : 1 }}
+        transition={{ duration: shut ? 0.06 : 0.11, ease: "easeOut" }}
+      >
+        <motion.line
+          x1={0}
+          x2={0}
+          stroke={INK}
+          strokeLinecap="round"
+          initial={false}
+          animate={{
+            y1: -s.l / 2,
+            y2: s.l / 2,
+            strokeWidth: s.w,
+            opacity: pose.smile ? 0 : 1,
+          }}
+          transition={strokeTransition}
+        />
+      </motion.g>
+    </motion.g>
+  )
+
+  return (
+    <>
+      <motion.path
+        d={SQUIRCLE}
+        initial={false}
+        animate={{ fill: state === "failed" ? TILE_FAILED : TILE }}
+        transition={{ duration: 0.25 }}
+      />
+      {/* A hairline of light along the top edge: the tile reads as an
+          object, not a flat sticker. Large sizes only. */}
+      {size >= 40 && (
+        <motion.path
+          d="M7 1.25C10 0.85 22 0.85 25 1.25"
+          stroke={INK}
+          strokeOpacity={0.14}
+          strokeWidth={0.7}
+          strokeLinecap="round"
+          fill="none"
+          initial={false}
+          animate={{ x: -gx * 0.6 }}
+          transition={SOFT}
+        />
+      )}
+
+      <motion.g initial={false} animate={face}>
+        {/* The hop when Neo starts needing you. */}
+        <motion.g
+          key={state === "needs-you" ? "hop" : "still"}
+          initial={state === "needs-you" && !reduce ? { y: -2.4 } : false}
+          animate={{ y: 0 }}
+          transition={{ type: "spring", stiffness: 520, damping: 13 }}
+        >
+          {line(left, "l")}
+          {line(right, "r")}
+          {/* The happy squint after the tick. */}
+          {[left.x, right.x].map((cx, i) => (
+            <motion.path
+              key={i}
+              d={`M${cx - 2.7} 17.4 Q${cx} 13.3 ${cx + 2.7} 17.4`}
+              stroke={INK}
+              strokeWidth={small ? 2.9 : 2.5}
+              strokeLinecap="round"
+              fill="none"
+              initial={false}
+              animate={{
+                opacity: pose.smile ? 1 : 0,
+                pathLength: pose.smile ? 1 : 0,
+              }}
+              transition={{ duration: 0.24, ease: "easeOut" }}
+            />
+          ))}
+        </motion.g>
+      </motion.g>
+
+      {/* The N's diagonal: drawn at rest, retracted when Neo wakes. */}
+      <motion.path
+        d="M10 9.5L22 22.5"
+        stroke={INK}
+        strokeWidth={N_W}
+        strokeLinecap="round"
+        fill="none"
+        initial={false}
+        animate={{
+          pathLength: pose.diagonal ? 1 : 0,
+          opacity: pose.diagonal ? 1 : 0,
+        }}
+        transition={{ duration: 0.24, ease: [0.4, 0, 0.2, 1] }}
+      />
+
+      {/* Working: the line being read, sweeping under the eyes. */}
+      {!small && (
+        <motion.line
+          x1={-3}
+          x2={3}
+          y1={24.4}
+          y2={24.4}
+          stroke={INK}
+          strokeWidth={1.5}
+          strokeLinecap="round"
+          initial={false}
+          animate={
+            reading
+              ? {
+                  x: [12.2, 19.8, 12.2],
+                  opacity: 0.6,
+                  transition: { x: READ, opacity: { duration: 0.2 } },
+                }
+              : { x: 16, opacity: 0, transition: { duration: 0.15 } }
+          }
+        />
+      )}
     </>
   )
 }
