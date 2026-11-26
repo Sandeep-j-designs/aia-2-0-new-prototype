@@ -677,10 +677,9 @@ export function OrdersPage() {
 const EMPTY_TITLE: Record<OrderTab, string> = {
   all: "No purchase orders yet",
   draft: "No drafts",
-  "to-receive": "Nothing waiting to arrive",
-  "to-bill": "Nothing waiting for a bill",
-  completed: "No completed orders",
-  "on-hold": "No orders on hold",
+  "awaiting-goods": "Nothing waiting to arrive",
+  "awaiting-bill": "Nothing waiting for a bill",
+  done: "No finished orders yet",
   closed: "No closed orders",
 }
 

@@ -3,30 +3,32 @@ import type { OrderStatus, Progress } from "@/lib/purchase-orders/orders"
 import type { ReceiptStatus } from "@/lib/purchase-orders/receipt-notes"
 import { DotLabel } from "@/components/purchases/statuses"
 
-// One fulfilment status per order, the P2P PRD's: To Receive and Bill →
-// To Receive / To Bill → Completed, or On Hold, Short-closed, Cancelled.
+// One status per order, in plain words for what it's waiting on: Draft →
+// Awaiting goods → Awaiting bill → Done, or On hold, or Closed.
 // Receiving and billing keep their own columns beside it, since the chip
 // says what's left, not how much (PO/SO research, rule 1). Status is dot +
 // label, as every module table does; the progress columns are bars.
-// To Bill is amber: goods are in and the books don't show them yet.
+// Awaiting bill is amber: goods are in and the books don't show them yet.
 
 type Tone = React.ComponentProps<typeof DotLabel>["tone"]
 
 export const ORDER_STATUS: Record<OrderStatus, { label: string; tone: Tone }> =
   {
     draft: { label: "Draft", tone: "neutral" },
-    "to-receive-and-bill": { label: "To Receive and Bill", tone: "information" },
-    "to-receive": { label: "To Receive", tone: "information" },
-    "to-bill": { label: "To Bill", tone: "warning" },
-    completed: { label: "Completed", tone: "success" },
-    "on-hold": { label: "On Hold", tone: "neutral" },
-    "short-closed": { label: "Short-closed", tone: "neutral" },
-    cancelled: { label: "Cancelled", tone: "danger" },
+    "awaiting-goods": { label: "Awaiting goods", tone: "information" },
+    "awaiting-bill": { label: "Awaiting bill", tone: "warning" },
+    done: { label: "Done", tone: "success" },
+    "on-hold": { label: "On hold", tone: "neutral" },
+    // Both ended early; the order's banner says which.
+    "short-closed": { label: "Closed", tone: "neutral" },
+    cancelled: { label: "Closed", tone: "neutral" },
   }
 
-export const PO_STATUS_OPTIONS = (
-  Object.keys(ORDER_STATUS) as OrderStatus[]
-).map((value) => ({ value, label: ORDER_STATUS[value].label }))
+// One "Closed" option: it stands for cancelled orders too (lib/purchase-
+// orders/table.ts matches both).
+export const PO_STATUS_OPTIONS = (Object.keys(ORDER_STATUS) as OrderStatus[])
+  .filter((value) => value !== "cancelled")
+  .map((value) => ({ value, label: ORDER_STATUS[value].label }))
 
 export function StatusCell({ status }: { status: OrderStatus }) {
   return (
@@ -131,14 +133,14 @@ export function ProgressMark({
   )
 }
 
-// Receipt notes: the PRD's fulfilment status. To Bill is amber for the same
-// reason as an order's: goods in, not in the books yet.
+// Receipt notes: Awaiting bill is amber for the same reason as an order's:
+// goods in, not in the books yet.
 export const RECEIPT_STATUS: Record<
   ReceiptStatus,
   { label: string; tone: Tone }
 > = {
-  "to-bill": { label: "To Bill", tone: "warning" },
-  "partly-billed": { label: "Partly Billed", tone: "information" },
+  "awaiting-bill": { label: "Awaiting bill", tone: "warning" },
+  "partly-billed": { label: "Partly billed", tone: "information" },
   billed: { label: "Billed", tone: "success" },
   returned: { label: "Returned", tone: "neutral" },
 }

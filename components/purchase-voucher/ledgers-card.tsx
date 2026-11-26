@@ -73,18 +73,18 @@ export function LedgersCard({ lines, title = "Ledgers" }: LedgersCardProps) {
               <Table columnLines>
                 <TableHeader className="bg-table-header">
                   <TableRow>
-                    <TableHead className="w-10">
+                    <TableHead data-edit-col className="w-10">
                       <SelectAllCheckbox
                         total={lines.fields.length}
                         selected={selection.selected.size}
                         onCheckedChange={selection.toggleAll}
                       />
                     </TableHead>
-                    <TableHead className="w-[32%]">Description</TableHead>
-                    <TableHead className="w-[30%]">Ledger Name</TableHead>
+                    <TableHead className="w-[28%]">Description</TableHead>
+                    <TableHead className="w-[26%]">Ledger Name</TableHead>
                     <TableHead>Cost Centre</TableHead>
-                    <TableHead className="w-44">Amount</TableHead>
-                    <TableHead className="w-10">
+                    <TableHead className="w-44 min-w-44 text-right">Amount</TableHead>
+                    <TableHead data-edit-col className="w-10">
                       <span className="sr-only">Row options</span>
                     </TableHead>
                   </TableRow>
@@ -94,7 +94,7 @@ export function LedgersCard({ lines, title = "Ledgers" }: LedgersCardProps) {
                     const lineNo = index + 1
                     return (
                       <TableRow key={row.id} className="*:align-top">
-                        <TableCell>
+                        <TableCell data-edit-col>
                           <div className="flex h-9 items-center">
                             <Checkbox
                               aria-label={`Select ledger line ${lineNo}`}
@@ -163,10 +163,11 @@ export function LedgersCard({ lines, title = "Ledgers" }: LedgersCardProps) {
                             name={`ledgers.${index}.amount`}
                             label={`Amount, ledger line ${lineNo}`}
                             hideLabel
+                            prefix="₹"
                             placeholder="0"
                           />
                         </TableCell>
-                        <TableCell>
+                        <TableCell data-edit-col>
                           <LineMenu
                             label={`Options for ledger line ${lineNo}`}
                             onDuplicate={() =>

@@ -21,10 +21,9 @@ import { ArrowUpRight, FileText } from "./icons"
 
 const STATUS: Record<string, string> = {
   draft: "Draft",
-  "to-receive-and-bill": "To receive and bill",
-  "to-receive": "To receive",
-  "to-bill": "To bill",
-  completed: "Completed",
+  "awaiting-goods": "Awaiting goods",
+  "awaiting-bill": "Awaiting bill",
+  done: "Done",
   "on-hold": "On hold",
   "short-closed": "Short-closed",
   cancelled: "Cancelled",

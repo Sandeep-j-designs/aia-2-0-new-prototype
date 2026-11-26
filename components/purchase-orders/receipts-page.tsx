@@ -256,7 +256,7 @@ export function ReceiptsPage() {
       description="When goods arrive, record a receipt here or from the purchase order."
       action={
         <Button asChild variant="outline">
-          <Link href="/purchase-orders?tab=to-receive">
+          <Link href="/purchase-orders?tab=awaiting-goods">
             Orders waiting for goods
           </Link>
         </Button>
@@ -482,10 +482,8 @@ export function ReceiptsPage() {
 
 const EMPTY_TITLE: Record<ReceiptTab, string> = {
   all: "No receipt notes yet",
-  "to-bill": "Nothing waiting for a bill",
-  "partly-billed": "Nothing partly billed",
+  "awaiting-bill": "Nothing waiting for a bill",
   billed: "No billed receipt notes",
-  returned: "Nothing returned",
 }
 
 const date = (value?: Date) => (value ? format(value, "dd-MM-yyyy") : "—")

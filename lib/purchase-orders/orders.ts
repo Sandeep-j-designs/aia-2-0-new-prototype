@@ -34,16 +34,16 @@ export type OrderState =
   | "short-closed"
   | "cancelled"
 /**
- * The PRD's fulfilment status, the one chip on an order: To Receive and
- * Bill → To Receive / To Bill → Completed, or On Hold, Short-closed,
- * Cancelled. Drafts show as Draft.
+ * The one chip on an order, named for what it's waiting on: Draft →
+ * Awaiting goods → Awaiting bill → Done, or On hold. Short-closed and
+ * cancelled orders both read as Closed in the list; the order itself says
+ * which.
  */
 export type OrderStatus =
   | "draft"
-  | "to-receive-and-bill"
-  | "to-receive"
-  | "to-bill"
-  | "completed"
+  | "awaiting-goods"
+  | "awaiting-bill"
+  | "done"
   | "on-hold"
   | "short-closed"
   | "cancelled"
@@ -171,22 +171,20 @@ export function statusOf(po: PurchaseOrder, links: LineLink[]): OrderStatus {
   if (po.state !== "open") return po.state
   const received = progressOf(po, links, "received").progress === "full"
   const billed = progressOf(po, links, "billed").progress === "full"
-  if (received && billed) return "completed"
-  if (received) return "to-bill"
-  if (billed) return "to-receive"
-  return "to-receive-and-bill"
+  // Goods first: anything still to arrive keeps it awaiting goods, billed
+  // or not. Only once everything's in does the bill become the wait.
+  if (!received) return "awaiting-goods"
+  return billed ? "done" : "awaiting-bill"
 }
 
 /** Still waiting on goods or a bill: the order is live. */
 export const isOpen = (status: OrderStatus) =>
-  status === "to-receive-and-bill" ||
-  status === "to-receive" ||
-  status === "to-bill"
+  status === "awaiting-goods" || status === "awaiting-bill"
 
 /** Has receiving and billing to show: open, done, or closed short. */
 export const isTracked = (status: OrderStatus) =>
   isOpen(status) ||
-  status === "completed" ||
+  status === "done" ||
   status === "on-hold" ||
   status === "short-closed"
 
@@ -213,7 +211,7 @@ export function canShortClose(po: PurchaseOrder, links: LineLink[]) {
   const status = statusOf(po, links)
   return (
     (po.state === "open" || po.state === "on-hold") &&
-    status !== "completed" &&
+    status !== "done" &&
     links.some((link) => link.to.docId === po.id)
   )
 }
@@ -362,8 +360,10 @@ export const STANDARD_TERMS =
   "Quote this PO number on every invoice and delivery challan. Goods are accepted after inspection at our godown; short or damaged goods will be returned at your cost."
 
 // ---------------------------------------------------------------------------
-// Seed data: a month of orders around today (20 Nov 2026), across every
-// status. PO/26-27/0041 is the order behind the sample bill PUR/26-27/0418.
+// Seed data: four orders around today (20 Nov 2026), one per stage — draft,
+// open, partly received, completed — kept small so the module is easy to
+// walk through. PO/26-27/0041 is the order behind the sample bill
+// PUR/26-27/0418.
 
 const day = (d: number, m = 10) => new Date(2026, m, d, 10, 30)
 
@@ -401,23 +401,7 @@ const bill = (n: number, d: Date, qty: number[]): SeedDocument => ({
 })
 
 const SEEDS: Seed[] = [
-  {
-    poNo: poNumber(47),
-    state: "draft",
-    vendorId: "gokul-agro",
-    poDate: day(19),
-    leadDays: 10,
-    terms: "net-30",
-    quoteRef: "GARL/Q/26-27/311",
-    lines: [{ itemId: "crude-sunflower", qty: 40000, rate: 111.8 }],
-    charges: [
-      {
-        ledgerId: "freight-inward",
-        amount: 64000,
-        description: "Gandhidham to Harihar, 2 tankers",
-      },
-    ],
-  },
+  // A draft, waiting to be raised.
   {
     poNo: poNumber(46),
     state: "draft",
@@ -427,16 +411,8 @@ const SEEDS: Seed[] = [
     terms: "net-45",
     lines: [{ itemId: "corrugated-box", qty: 12000, rate: 24.6 }],
   },
-  {
-    poNo: poNumber(45),
-    state: "draft",
-    raisedBy: "Harbhajan",
-    vendorId: "linde-india",
-    poDate: day(18),
-    leadDays: 5,
-    terms: "net-15",
-    lines: [{ itemId: "nitrogen-cylinder", qty: 40, rate: 780 }],
-  },
+  // Raised and synced; nothing has arrived yet. A bill waiting for review
+  // already quotes it (lib/purchases/bills.ts, ORDER_BILLS).
   {
     poNo: poNumber(44),
     vendorId: "ashapura-perfoclay",
@@ -447,6 +423,7 @@ const SEEDS: Seed[] = [
     syncStatus: "synced",
     lines: [{ itemId: "bleaching-earth", qty: 20000, rate: 21.5 }],
   },
+  // Partly received: one receipt note, not billed yet.
   {
     poNo: poNumber(43),
     raisedBy: "Harbhajan",
@@ -465,18 +442,7 @@ const SEEDS: Seed[] = [
     ],
     documents: [grn(212, day(19), [6000])],
   },
-  {
-    poNo: poNumber(42),
-    vendorId: "gokul-agro",
-    poDate: day(10),
-    leadDays: 8,
-    terms: "net-30",
-    quoteRef: "GARL/Q/26-27/298",
-    syncStatus: "synced",
-    lines: [{ itemId: "crude-palm", qty: 30000, rate: 97.2 }],
-    notes:
-      "Deliver in two tankers of 15,000 kg. Call the tank farm supervisor a day ahead.",
-  },
+  // Completed: received in full and billed on the sample bill PUR/26-27/0418.
   {
     poNo: poNumber(41),
     vendorId: "gokul-agro",
@@ -487,134 +453,19 @@ const SEEDS: Seed[] = [
     syncStatus: "synced",
     lines: [
       { itemId: "crude-sunflower", qty: 24000, rate: 112.5 },
-      { itemId: "crude-palm", qty: 36000, rate: 96.4, discount: 0.5 },
+      { itemId: "crude-palm", qty: 18000, rate: 96.4, discount: 0.5 },
     ],
     charges: [
       {
         ledgerId: "freight-inward",
-        amount: 77000,
-        description: "Gandhidham to Harihar, 4 tankers",
+        amount: 38500,
+        description: "Gandhidham to Harihar, 2 tankers",
       },
     ],
     documents: [
       grn(207, day(16), [24000, 18000]),
       bill(418, day(17), [24000, 18000]),
     ],
-  },
-  {
-    poNo: poNumber(40),
-    vendorId: "tcpl-packaging",
-    poDate: day(3),
-    leadDays: 9,
-    terms: "net-45",
-    syncStatus: "synced",
-    lines: [{ itemId: "corrugated-box", qty: 20000, rate: 23.8 }],
-    documents: [grn(203, day(12), [20000])],
-  },
-  {
-    poNo: poNumber(39),
-    raisedBy: "Harbhajan",
-    vendorId: "linde-india",
-    poDate: day(1),
-    leadDays: 7,
-    terms: "net-15",
-    syncStatus: "failed",
-    lines: [{ itemId: "nitrogen-cylinder", qty: 60, rate: 760 }],
-    documents: [grn(198, day(7), [45]), bill(402, day(8), [45])],
-  },
-  {
-    poNo: poNumber(38),
-    vendorId: "ashapura-perfoclay",
-    poDate: day(28, 9),
-    leadDays: 8,
-    terms: "net-45",
-    syncStatus: "synced",
-    lines: [{ itemId: "bleaching-earth", qty: 15000, rate: 21.8 }],
-    charges: [
-      {
-        ledgerId: "loading-unloading",
-        amount: 9000,
-        description: "Unloading at Harihar",
-      },
-    ],
-    documents: [grn(191, day(4), [15000]), bill(395, day(6), [9000])],
-  },
-  {
-    poNo: poNumber(37),
-    branchId: "mh",
-    vendorId: "time-technoplast",
-    poDate: day(13),
-    leadDays: 17,
-    terms: "net-30",
-    syncStatus: "not-synced",
-    lines: [{ itemId: "hdpe-jerry-can", qty: 8000, rate: 44.6 }],
-  },
-  {
-    poNo: poNumber(36),
-    vendorId: "gokul-agro",
-    poDate: day(22, 9),
-    leadDays: 8,
-    terms: "net-30",
-    syncStatus: "synced",
-    lines: [{ itemId: "crude-sunflower", qty: 20000, rate: 109.4 }],
-    documents: [grn(186, day(30, 9), [20000]), bill(381, day(31, 9), [20000])],
-  },
-  {
-    poNo: poNumber(35),
-    raisedBy: "Harbhajan",
-    vendorId: "time-technoplast",
-    poDate: day(16, 9),
-    leadDays: 10,
-    terms: "net-30",
-    syncStatus: "synced",
-    lines: [{ itemId: "hdpe-jerry-can", qty: 10000, rate: 44.9 }],
-    documents: [
-      grn(178, day(25, 9), [6000]),
-      grn(183, day(29, 9), [4000]),
-      bill(372, day(30, 9), [10000]),
-    ],
-  },
-  {
-    poNo: poNumber(34),
-    vendorId: "tcpl-packaging",
-    poDate: day(12, 9),
-    leadDays: 10,
-    terms: "net-45",
-    syncStatus: "synced",
-    lines: [{ itemId: "corrugated-box", qty: 15000, rate: 24.1 }],
-    documents: [grn(171, day(21, 9), [15000]), bill(366, day(22, 9), [15000])],
-  },
-  {
-    poNo: poNumber(33),
-    vendorId: "linde-india",
-    poDate: day(9, 9),
-    leadDays: 6,
-    terms: "net-15",
-    syncStatus: "synced",
-    lines: [{ itemId: "nitrogen-cylinder", qty: 50, rate: 745 }],
-    documents: [grn(165, day(15, 9), [50]), bill(359, day(15, 9), [50])],
-  },
-  {
-    poNo: poNumber(32),
-    state: "cancelled",
-    vendorId: "tcpl-packaging",
-    poDate: day(6, 9),
-    leadDays: 7,
-    terms: "net-45",
-    syncStatus: "synced",
-    cancelReason:
-      "TCPL couldn't supply 5-ply boxes by the date; ordered 3-ply locally instead.",
-    lines: [{ itemId: "corrugated-box", qty: 9000, rate: 25.2 }],
-  },
-  {
-    poNo: poNumber(31),
-    vendorId: "ashapura-perfoclay",
-    poDate: day(1, 9),
-    leadDays: 9,
-    terms: "net-45",
-    syncStatus: "synced",
-    lines: [{ itemId: "bleaching-earth", qty: 12000, rate: 22.1 }],
-    documents: [grn(152, day(9, 9), [12000]), bill(341, day(10, 9), [12000])],
   },
 ]
 

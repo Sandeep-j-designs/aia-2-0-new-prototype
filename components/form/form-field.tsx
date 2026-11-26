@@ -11,6 +11,7 @@ import {
 } from "react-hook-form"
 
 import { cn } from "@/lib/utils"
+import { RecordFormContext } from "./reading"
 import {
   Field,
   FieldDescription,
@@ -61,7 +62,11 @@ export function FieldMarks({
 
 /** Muted "Optional" after the label, same size as the label. */
 export function OptionalTag() {
-  return <span className="text-body-small text-muted-foreground">Optional</span>
+  return (
+    <span data-edit-only className="text-body-small text-muted-foreground">
+      Optional
+    </span>
+  )
 }
 
 /** Foundations "required" mark: a small amber dot after the label. */
@@ -73,6 +78,9 @@ export function RequiredDot() {
     />
   )
 }
+
+const isEmpty = (value: unknown) =>
+  value == null || (typeof value === "string" && value.trim() === "")
 
 export function FormField<T extends FieldValues, V>({
   control,
@@ -89,6 +97,7 @@ export function FormField<T extends FieldValues, V>({
 }) {
   const id = name.replaceAll(".", "-")
   const marking = React.useContext(FieldMarkingContext)
+  const inRecord = React.useContext(RecordFormContext)
 
   return (
     <Controller
@@ -105,8 +114,28 @@ export function FormField<T extends FieldValues, V>({
             {marking === "required" && required && <RequiredDot />}
             {marking === "optional" && !required && <OptionalTag />}
           </FieldLabel>
-          {children({ field, fieldState, id })}
-          {description && <FieldDescription>{description}</FieldDescription>}
+          {inRecord ? (
+            // Read, an empty value shows a faint dash where the value would
+            // sit, so a blank field doesn't read as one that failed to load.
+            // It fades as the box draws in; nothing moves.
+            <div className="relative">
+              {children({ field, fieldState, id })}
+              {isEmpty(field.value) && (
+                <span
+                  aria-hidden
+                  data-empty-dash
+                  className="pointer-events-none absolute inset-x-0 top-0 flex h-control-large items-center text-body-medium text-muted-foreground"
+                >
+                  —
+                </span>
+              )}
+            </div>
+          ) : (
+            children({ field, fieldState, id })
+          )}
+          {description && (
+            <FieldDescription data-edit-only>{description}</FieldDescription>
+          )}
           {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
         </Field>
       )}

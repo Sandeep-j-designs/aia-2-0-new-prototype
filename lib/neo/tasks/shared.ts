@@ -121,10 +121,9 @@ export const soLink = (so: SalesOrder): NeoRef => ({
 
 const PO_STATUS: Record<string, string> = {
   draft: "draft",
-  "to-receive-and-bill": "to receive and bill",
-  "to-receive": "to receive",
-  "to-bill": "to bill",
-  completed: "completed",
+  "awaiting-goods": "awaiting goods",
+  "awaiting-bill": "awaiting bill",
+  done: "done",
   "on-hold": "on hold",
   "short-closed": "short-closed",
   cancelled: "cancelled",

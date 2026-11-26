@@ -1,6 +1,11 @@
 "use client"
 
-import { useForm, useFormContext, type Control } from "react-hook-form"
+import {
+  useForm,
+  useFormContext,
+  type Control,
+  type FieldValues,
+} from "react-hook-form"
 
 import { findOption, type Option } from "@/lib/options"
 import { countries, states } from "@/lib/states"
@@ -150,17 +155,19 @@ function AdditionalFieldsForm({
   )
 }
 
-function AdditionalFieldControl({
+/** One additional field, bound to `additional.<id>` of whichever form owns
+    it: the dialog's own, or the voucher's (the record panel, inline). */
+export function AdditionalFieldControl<T extends FieldValues>({
   control,
   field,
   parties,
 }: {
-  control: Control<AdditionalValues>
+  control: Control<T>
   field: AdditionalField
   parties: Option[]
 }) {
   const common = {
-    control,
+    control: control as unknown as Control<AdditionalValues>,
     name: `additional.${field.id}`,
     label: field.label,
     description: field.description,

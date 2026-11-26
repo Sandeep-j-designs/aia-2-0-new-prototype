@@ -382,12 +382,6 @@ const ORDER_BILLS: Record<string, { lines?: LineSpec[]; poNo?: string }> = {
     poNo: "PO/26-27/0043",
     lines: [{ itemId: "hdpe-jerry-can", qty: 6000, rate: 45.9 }],
   },
-  "tcpl-packaging": {
-    poNo: "PO/26-27/0040",
-    lines: [
-      { itemId: "corrugated-box", qty: 20000, rate: 23.8, gstRate: "12" },
-    ],
-  },
   "ashapura-perfoclay": {
     poNo: "po/26-27/0044",
     lines: [{ itemId: "bleaching-earth", qty: 22000, rate: 21.5 }],

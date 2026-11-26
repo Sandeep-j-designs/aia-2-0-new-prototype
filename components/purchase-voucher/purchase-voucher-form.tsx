@@ -23,9 +23,12 @@ import { ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable"
 import { Separator } from "@/components/ui/separator"
 import { FieldMarks } from "@/components/form/form-field"
 import { ReadingContext, RecordFormContext } from "@/components/form/reading"
-import { useRecordWave } from "@/components/form/record-form"
+import { useEditFocus } from "@/components/form/record-form"
 import { WrappedTextField } from "@/components/form/wrapped-text-field"
-import { AdditionalDetailsCard } from "./additional-details-card"
+import {
+  AdditionalDetailsCard,
+  AdditionalDetailsSection,
+} from "./additional-details-card"
 import { BillDetailsCard } from "./bill-details-card"
 import { AdditionalFieldsDialog } from "./dialogs/additional-fields-dialog"
 import { FieldConfigurationDialog } from "./dialogs/field-configuration-dialog"
@@ -91,7 +94,7 @@ export function PurchaseVoucherForm({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [resetKey])
   const formRef = React.useRef<HTMLFormElement>(null)
-  useRecordWave(formRef, reading, embedded)
+  useEditFocus(formRef, reading, embedded)
   const itemLines = useFieldArray({ control: form.control, name: "items" })
   const ledgerLines = useFieldArray({ control: form.control, name: "ledgers" })
   const [fieldConfiguration, setFieldConfiguration] =
@@ -99,6 +102,11 @@ export function PurchaseVoucherForm({
   const [dialog, setDialog] = React.useState<"configure" | "additional" | null>(
     null
   )
+
+  function onModeChange(next: PurchaseVoucher["mode"]) {
+    if (next === "accounting" && ledgerLines.fields.length === 0)
+      ledgerLines.append(emptyLedgerLine)
+  }
 
   function onKeyDown(event: React.KeyboardEvent<HTMLFormElement>) {
     // Keys typed in a dialog bubble here through React's tree, not the DOM's.
@@ -121,13 +129,17 @@ export function PurchaseVoucherForm({
       <div className="flex flex-col gap-6 px-8 pt-6 pb-20">
         {intro ? (
           // One slot, two faces: the record's title while reading, the mode
-          // bar while editing. Both stay mounted; only opacity changes.
+          // bar while editing. Both stay mounted; a plain crossfade, the
+          // outgoing face gone before the incoming one is half in, so the
+          // two never show at once.
           <div className="grid [&>*]:[grid-area:1/1]">
             <div
               inert={!reading}
               className={cn(
-                "transition-[opacity,translate] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none",
-                !reading && "-translate-y-1.5 opacity-0"
+                "transition-opacity motion-reduce:transition-none",
+                reading
+                  ? "delay-[60ms] duration-[180ms] ease-out"
+                  : "duration-[120ms] ease-in opacity-0"
               )}
             >
               {intro}
@@ -135,35 +147,37 @@ export function PurchaseVoucherForm({
             <div
               inert={reading}
               className={cn(
-                "self-start transition-[opacity,translate] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none",
-                reading && "translate-y-1.5 opacity-0"
+                "self-start transition-opacity motion-reduce:transition-none",
+                reading
+                  ? "duration-[120ms] ease-in opacity-0"
+                  : "delay-[60ms] duration-[180ms] ease-out"
               )}
             >
               <ModeBar
                 onConfigure={() => setDialog("configure")}
-                onModeChange={(next) => {
-                  if (next === "accounting" && ledgerLines.fields.length === 0)
-                    ledgerLines.append(emptyLedgerLine)
-                }}
+                onModeChange={onModeChange}
               />
             </div>
           </div>
         ) : (
           <ModeBar
             onConfigure={() => setDialog("configure")}
-            onModeChange={(next) => {
-              if (next === "accounting" && ledgerLines.fields.length === 0)
-                ledgerLines.append(emptyLedgerLine)
-            }}
+            onModeChange={onModeChange}
           />
         )}
         {banner}
         <BillDetailsCard />
         {matching}
-        <AdditionalDetailsCard
-          configuration={fieldConfiguration}
-          onAdd={() => setDialog("additional")}
-        />
+        {embedded ? (
+          // The record panel shows the fields themselves, read and edited
+          // in place; a new voucher keeps the strip and its dialog.
+          <AdditionalDetailsSection configuration={fieldConfiguration} />
+        ) : (
+          <AdditionalDetailsCard
+            configuration={fieldConfiguration}
+            onAdd={() => setDialog("additional")}
+          />
+        )}
         {mode === "item" && <ItemDetailsCard lines={itemLines} />}
         {mode === "item" && <Separator />}
         <LedgersCard lines={ledgerLines} />

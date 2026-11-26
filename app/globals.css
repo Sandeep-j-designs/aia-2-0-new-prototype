@@ -211,28 +211,16 @@
 }
 
 /*
-  Proposed for Foundations (not in foundations.css yet): the ground a record
-  sheet sits on, e.g. the All bills record panel. A soft blue (Mist), a touch deeper
-  and clearer than brand-subtlest, so the white sheet lifts off it without a
-  shadow. Dark: a deep navy just below surface-sunken.
-
-  Table tints (24 Nov): hover, header and selected/ground share the brand hue
-  (267°) and deepen with the state, so a hovered row reads as a lighter
-  selected row and the header sits between the two.
-    row hover        #f6f8fd  oklch(97.8% 0.007 267)
-    table header     #f0f4fc  oklch(96.6% 0.012 267)
-    selected/ground  #e7edfc  oklch(94.6% 0.021 267)
-  Steps ~1.2 / 2 L apart so each state is visible (24 Nov, second pass).
+  Table and record-panel states use the Foundations tokens as they are
+  (26 Nov; the 24 Nov blue overrides are gone):
+    table header     table-header         #f7f9fe
+    row hover        neutral-subtle-hovered, a 6% ink layer (~#f1f1f2)
+    selected / open  selected-hovered     #dee8ff  (+ 3px primary edge)
+    selected, hover  #dee8ff + the same ink layer
+  Proposal: selected-hovered is the resting selected fill here; the stock
+  #f1f5ff washes out on 14-inch Windows panels (26 Nov).
+  The record panel is a white docked surface; there is no ground.
 */
-:root {
-  --aia-elevation-surface-ground: #e7edfc;
-  --aia-background-table-header: #f0f4fc;
-  --aia-background-table-row-hovered: #f6f8fd;
-}
-.dark {
-  --aia-elevation-surface-ground: #0f1420;
-  --aia-background-table-row-hovered: var(--aia-elevation-surface-hovered);
-}
 
 /* shadcn semantic names → AIA Foundations tokens. Dark follows automatically. */
 :root,
@@ -259,6 +247,15 @@
   --heading: var(--aia-text-brand);
   --label: var(--aia-text-subtle);
   --radius: var(--aia-radius-medium);
+}
+
+/* Hover is one ink layer over whatever the row already is (Foundations
+   neutral-subtle-hovered), so plain and selected rows both answer it. */
+@utility bg-hover-layer {
+  background-image: linear-gradient(
+    var(--aia-background-neutral-subtle-hovered),
+    var(--aia-background-neutral-subtle-hovered)
+  );
 }
 
 @layer base {
@@ -298,7 +295,7 @@
   and fills fade in, editing tools fade up in the space they already held.
 */
 [data-record-form] {
-  --record-in: 200ms cubic-bezier(0.22, 1, 0.36, 1);
+  --record-in: 180ms cubic-bezier(0.22, 1, 0.36, 1);
   --record-out: 150ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
@@ -317,7 +314,7 @@
     border-color var(--record-in),
     background-color var(--record-in),
     box-shadow var(--record-in),
-    padding 300ms cubic-bezier(0.22, 1, 0.36, 1);
+    padding var(--record-in);
 }
 [data-reading]
   :is(
@@ -395,9 +392,10 @@
 }
 /* Read, a value starts on its label's edge (and an amount ends on its
    column's), not indented inside a box that isn't drawn; Edit slides each
-   back into its box. */
+   back into its box in step with the box fading in (26 Nov: labels stay on
+   the box edge, the text moves). */
 [data-record-form] [data-slot="input-group-control"] {
-  transition: padding 300ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: padding var(--record-in);
 }
 [data-reading]
   :is(
@@ -409,6 +407,56 @@
     [data-slot="input-group-control"]
   ) {
   padding-inline: 0 !important;
+}
+
+/* Read, the voucher shows only what it says (26 Nov):
+   - edit-only text (Optional tags, helper lines, the narration counter)
+     fades out but keeps its space;
+   - an empty value shows a faint dash (FormField), gone once the box is in;
+   - the line tables' checkbox and row-menu columns lose their rules and
+     read as margin, keeping their width;
+   - a value too long for its box ends in an ellipsis, not a hard cut.
+   All of it fades back with the boxes on Edit, so nothing moves. */
+[data-record-form] :is([data-edit-only], [data-empty-dash]) {
+  transition: opacity var(--record-in);
+}
+[data-record-form] [data-empty-dash],
+[data-reading] [data-edit-only] {
+  opacity: 0;
+  transition-duration: 150ms;
+}
+[data-reading] [data-empty-dash] {
+  opacity: 1;
+}
+[data-record-form] :is([data-edit-col], [data-edit-col] + :is(th, td)) {
+  transition:
+    border-color var(--record-in),
+    box-shadow var(--record-in);
+}
+/* Collapsed borders belong to the table, so a transparent rule would show
+   the table's white through the header band: paint it the cell's fill. */
+[data-reading] :is([data-edit-col], [data-edit-col] + :is(th, td)) {
+  border-left-color: var(--color-background) !important;
+  transition-duration: 150ms;
+}
+[data-reading] thead :is([data-edit-col], [data-edit-col] + th) {
+  border-left-color: var(--color-table-header) !important;
+}
+/* Pinned columns (Item Details scrolls sideways under them) keep their
+   inset rules in reading: the left pin's rule and scroll edge are what the
+   scrolled text clips against. */
+[data-reading] [data-edit-col]:not([data-edit-col^="pin"]) {
+  box-shadow: none !important;
+}
+[data-reading] input:not([type="checkbox"]):not([type="radio"]) {
+  text-overflow: ellipsis;
+}
+/* Both states, so the value's box doesn't change on Edit. */
+[data-record-form] [data-slot="select-value"] {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* A line table's Add/Delete strip folds away while reading. */
@@ -431,57 +479,6 @@
 }
 [data-reading] textarea {
   resize: none;
-}
-
-/*
-  Edit: the boxes draw in as a wave down the form, in reading order. Each
-  border lights brand with a soft ring, then settles to its resting colour;
-  the field's tools slide in just behind it. The value text never moves.
-  --record-delay is set per field by the form (purchase-voucher-form).
-*/
-[data-record-form][data-motion="in"] [data-record-frame] {
-  transition: padding 300ms cubic-bezier(0.22, 1, 0.36, 1);
-  animation: record-frame-in 640ms both;
-  animation-delay: var(--record-delay, 0ms);
-}
-[data-record-form][data-motion="in"]
-  :is(
-    [data-slot="select-trigger"],
-    [data-slot="combobox-trigger"],
-    [data-slot="popover-trigger"],
-    [data-slot="input-group-addon"]
-  )
-  svg,
-[data-record-form][data-motion="in"] [data-placeholder],
-[data-record-form][data-motion="in"] button[aria-label^="Clear"] {
-  transition: none;
-  animation: record-tool-in 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
-  animation-delay: calc(var(--record-delay, 0ms) + 140ms);
-}
-@keyframes record-frame-in {
-  0% {
-    border-color: transparent;
-    background-color: transparent;
-    box-shadow: 0 0 0 0 transparent;
-    animation-timing-function: cubic-bezier(0.33, 1, 0.68, 1);
-  }
-  38% {
-    border-color: var(--primary);
-    box-shadow: 0 0 0 3px color-mix(in oklab, var(--primary) 16%, transparent);
-    animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1);
-  }
-}
-@keyframes record-tool-in {
-  from {
-    opacity: 0;
-    transform: translateX(-6px);
-  }
-}
-
-/* Save or Cancel: the same wave, quicker, the boxes folding back to text. */
-[data-record-form][data-motion="out"] [data-record-frame] {
-  transition-delay: calc(var(--record-delay, 0ms) * 0.35);
-  transition-duration: 220ms;
 }
 
 @media (prefers-reduced-motion: reduce) {

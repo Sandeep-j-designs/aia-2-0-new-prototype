@@ -24,33 +24,32 @@ import {
 export type OrderTab =
   | "all"
   | "draft"
-  | "to-receive"
-  | "to-bill"
-  | "completed"
-  | "on-hold"
+  | "awaiting-goods"
+  | "awaiting-bill"
+  | "done"
   | "closed"
 
 /**
- * Tabs by what's left to do. To Receive holds orders still waiting on goods
- * (with or without a bill); To Bill holds goods in, bill awaited. Closed
- * holds the ones ended early: short-closed and cancelled.
+ * Tabs by what the order is waiting on. Awaiting goods holds anything still
+ * to arrive (billed or not, and on-hold orders); Awaiting bill holds goods
+ * in, bill due. Closed holds the ones ended early: short-closed and
+ * cancelled.
  */
 export const ORDER_TABS: { value: OrderTab; label: string }[] = [
   { value: "all", label: "All orders" },
   { value: "draft", label: "Drafts" },
-  { value: "to-receive", label: "To Receive" },
-  { value: "to-bill", label: "To Bill" },
-  { value: "completed", label: "Completed" },
-  { value: "on-hold", label: "On Hold" },
+  { value: "awaiting-goods", label: "Awaiting goods" },
+  { value: "awaiting-bill", label: "Awaiting bill" },
+  { value: "done", label: "Done" },
   { value: "closed", label: "Closed" },
 ]
 
 const TAB_STATUSES: Record<Exclude<OrderTab, "all">, OrderStatus[]> = {
   draft: ["draft"],
-  "to-receive": ["to-receive-and-bill", "to-receive"],
-  "to-bill": ["to-bill"],
-  completed: ["completed"],
-  "on-hold": ["on-hold"],
+  // On hold is still waiting on goods, paused: it stays in this tab.
+  "awaiting-goods": ["awaiting-goods", "on-hold"],
+  "awaiting-bill": ["awaiting-bill"],
+  done: ["done"],
   closed: ["short-closed", "cancelled"],
 }
 
@@ -190,7 +189,9 @@ export function matchesOrder(
   if (part && !po.poNo.toLowerCase().includes(part)) return false
   if (!inRange(po.expectedDate, filters.expectedDate)) return false
   const status = statusOf(po, links)
-  if (filters.poStatus.length && !filters.poStatus.includes(status))
+  // Cancelled reads as Closed, so the one Closed option takes it too.
+  const listed = status === "cancelled" ? "short-closed" : status
+  if (filters.poStatus.length && !filters.poStatus.includes(listed))
     return false
   // Drafts and cancelled orders show a dash for receiving, billing and sync,
   // so a filter on any of those leaves them out.
@@ -218,10 +219,9 @@ const inRange = (date: Date | undefined, range?: DateRange) =>
 
 const STATUS_RANK: Record<OrderStatus, number> = {
   draft: 0,
-  "to-receive-and-bill": 1,
-  "to-receive": 2,
-  "to-bill": 3,
-  completed: 4,
+  "awaiting-goods": 1,
+  "awaiting-bill": 2,
+  done: 3,
   "on-hold": 5,
   "short-closed": 6,
   cancelled: 7,

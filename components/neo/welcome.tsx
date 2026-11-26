@@ -227,7 +227,7 @@ function Preview({ beat }: { beat: number }) {
                 Read your last order with Gokul
               </p>
               <p className="ml-6 text-body-small text-muted-foreground">
-                Rate and terms as on PO/26-27/0042
+                Rate and terms as on PO/26-27/0041
               </p>
             </div>
           )}
@@ -241,7 +241,7 @@ function Preview({ beat }: { beat: number }) {
               </span>
               <span className="min-w-0">
                 <span className="block text-body-small-strong text-foreground">
-                  PO/26-27/0048
+                  PO/26-27/0047
                 </span>
                 <span className="block truncate text-body-small text-subtle">
                   Gokul Agro · ₹44,80,000.00 · Not raised yet

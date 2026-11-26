@@ -85,11 +85,11 @@ export const today: NeoTask = {
     const late = s.orders.orders.filter((po) => isLate(po, links))
     const toReceive = s.orders.orders.filter((po) => {
       const st = statusOf(po, links)
-      return st === "to-receive" || st === "to-receive-and-bill"
+      return st === "awaiting-goods"
     })
     const grnsToBill = s.orders.receipts.filter((g) => {
       const st = receiptStatus(g, links)
-      return st === "to-bill" || st === "partly-billed"
+      return st === "awaiting-bill" || st === "partly-billed"
     })
     const review = s.bills.bills.filter((b) => b.status === "review")
     const reviewRed = review.filter((b) => {
@@ -285,7 +285,7 @@ export const receivedNotBilled: NeoTask = {
     const list = s.orders.receipts.filter((g) => {
       const st = receiptStatus(g, links)
       return (
-        (st === "to-bill" || st === "partly-billed") &&
+        (st === "awaiting-bill" || st === "partly-billed") &&
         (!vendor || g.vendorId === vendor.value)
       )
     })
@@ -422,7 +422,7 @@ export const status: NeoTask = {
       .join("\n")
     const refs: NeoRef[] = [poLink(po)]
     await api.say(
-      `**${po.poNo}** for ${vendorName(po.vendorId)}, ${money(po.amount)}, delivery by ${day(po.expectedDate)}: ${poStatusText(po)}.${isLate(po, links) ? " It's late." : ""} ${isOpen(st) || st === "completed" ? `${progressOf(po, links, "received").percent}% received, ${progressOf(po, links, "billed").percent}% billed.` : ""}${po.state === "on-hold" && po.holdReason ? ` On hold: ${po.holdReason}.` : ""}\n\n| Item | Ordered | Received | Billed | Pending |\n|---|---:|---:|---:|---:|\n${orderLines(
+      `**${po.poNo}** for ${vendorName(po.vendorId)}, ${money(po.amount)}, delivery by ${day(po.expectedDate)}: ${poStatusText(po)}.${isLate(po, links) ? " It's late." : ""} ${isOpen(st) || st === "done" ? `${progressOf(po, links, "received").percent}% received, ${progressOf(po, links, "billed").percent}% billed.` : ""}${po.state === "on-hold" && po.holdReason ? ` On hold: ${po.holdReason}.` : ""}\n\n| Item | Ordered | Received | Billed | Pending |\n|---|---:|---:|---:|---:|\n${orderLines(
         po.order
       )
         .map((l, i) => {
@@ -434,7 +434,7 @@ export const status: NeoTask = {
     )
     api.show({ kind: "order", id: po.id }, { open: false })
     const next = [
-      st === "to-receive" || st === "to-receive-and-bill"
+      st === "awaiting-goods"
         ? `Record receipt for ${po.poNo}`
         : "",
       po.syncStatus !== "synced" && po.state !== "draft"
@@ -472,9 +472,9 @@ export const listOrders: NeoTask = {
         : has(api.prompt, /\bon hold\b/i)
           ? st === "on-hold"
           : has(api.prompt, /\bto receive\b/i)
-            ? st === "to-receive" || st === "to-receive-and-bill"
+            ? st === "awaiting-goods"
             : has(api.prompt, /\bto bill\b/i)
-              ? st === "to-bill"
+              ? st === "awaiting-bill"
               : isOpen(st as never) || st === "on-hold"
     const list = s.orders.orders
       .filter(

@@ -23,14 +23,28 @@ import { SYNC } from "@/components/purchases/statuses"
 const FADE =
   "transition-opacity duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
 
-/** The docked width; the list keeps a gutter this wide (RecordLayout). */
-export const DOCKED_WIDTH = "clamp(560px, 52cqw, 880px)"
+/** The docked width; the list keeps a gutter this wide (RecordLayout).
+    Dragging the panel's left edge sets --record-docked on the shared
+    container, so the panel and the list's gutter move as one. */
+export const DOCKED_WIDTH = "var(--record-docked, clamp(560px, 52cqw, 880px))"
+/** Dragged widths stay between these: the form keeps two columns, the
+    list keeps its first columns readable on a 1280 laptop. */
+const DOCKED_MIN = 480
+const LIST_MIN = 440
+const DOCKED_KEY = "aia.record-docked-width"
+const dockedValue = (px: number) =>
+  `clamp(${DOCKED_MIN}px, ${Math.round(px)}px, max(${DOCKED_MIN}px, calc(100cqw - ${LIST_MIN}px)))`
+function setDocked(container: HTMLElement | null, px: number | null) {
+  if (!container) return
+  if (px == null) container.style.removeProperty("--record-docked")
+  else container.style.setProperty("--record-docked", dockedValue(px))
+}
 /** What the panel gains on expanding, less the divider: the form keeps its
     docked width with the document beside it. */
 const DOC_WIDTH = `calc(100cqw - ${DOCKED_WIDTH} - 1px)`
-/** The form's docked width (the panel less its gutters, border and the
-    divider), held while the document is beside it. */
-const FORM_WIDTH = `calc(${DOCKED_WIDTH} - 51px)`
+/** The form's docked width (the panel less its left border), held while
+    the document is beside it. Document + divider + form fill the panel. */
+const FORM_WIDTH = `calc(${DOCKED_WIDTH} - 1px)`
 /** Panel width and document reveal move as one, on a drawer curve. */
 const SLIDE =
   "transition-[width] duration-[320ms] ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none"
@@ -179,6 +193,7 @@ export function RecordPanel({
   // keeps its width and nothing in it moves.
   const [docWidth, setDocWidth] = React.useState<number | null>(null)
   const [dragging, setDragging] = React.useState(false)
+  const [resizing, setResizing] = React.useState(false)
   const docColumn = React.useRef<HTMLDivElement>(null)
   const panelRef = React.useRef<HTMLElement>(null)
   const docSize = docWidth != null ? `${docWidth}px` : DOC_WIDTH
@@ -199,6 +214,61 @@ export function RecordPanel({
   const [hold, setHold] = React.useState(false)
   if (showDocument && !hold) setHold(true)
   if (!showDocument && hold && !panelMoving) setHold(false)
+
+  // The width someone last dragged the panel to, kept across visits.
+  React.useLayoutEffect(() => {
+    let saved: number | null = null
+    try {
+      saved = Number(localStorage.getItem(DOCKED_KEY)) || null
+    } catch {}
+    if (saved) setDocked(panelRef.current?.parentElement ?? null, saved)
+  }, [])
+
+  function saveDocked(px: number | null) {
+    try {
+      if (px == null) localStorage.removeItem(DOCKED_KEY)
+      else localStorage.setItem(DOCKED_KEY, String(Math.round(px)))
+    } catch {}
+  }
+
+  /** Drag the panel's left edge: the panel and the list's gutter follow. */
+  function startResize(event: React.PointerEvent) {
+    const panel = panelRef.current
+    if (event.button !== 0 || !panel) return
+    event.preventDefault()
+    const container = panel.parentElement
+    const startX = event.clientX
+    const start = panel.getBoundingClientRect().width
+    const room = container?.getBoundingClientRect().width ?? 1200
+    const clamp = (px: number) =>
+      Math.min(Math.max(px, DOCKED_MIN), Math.max(DOCKED_MIN, room - LIST_MIN))
+    let width = start
+    setResizing(true)
+    const move = (e: PointerEvent) => {
+      width = clamp(start - (e.clientX - startX))
+      setDocked(container, width)
+    }
+    const up = () => {
+      setResizing(false)
+      saveDocked(width)
+      window.removeEventListener("pointermove", move)
+      window.removeEventListener("pointerup", up)
+    }
+    window.addEventListener("pointermove", move)
+    window.addEventListener("pointerup", up)
+  }
+
+  function nudgeDocked(by: number) {
+    const panel = panelRef.current
+    if (!panel) return
+    const room = panel.parentElement?.getBoundingClientRect().width ?? 1200
+    const width = Math.min(
+      Math.max(panel.getBoundingClientRect().width + by, DOCKED_MIN),
+      Math.max(DOCKED_MIN, room - LIST_MIN)
+    )
+    setDocked(panel.parentElement, width)
+    saveDocked(width)
+  }
 
   function startDrag(event: React.PointerEvent) {
     if (event.button !== 0 || !docColumn.current) return
@@ -252,23 +322,36 @@ export function RecordPanel({
         }
       }}
       className={cn(
-        // The ground: a soft blue (proposed Foundations token, globals.css)
-        // so the white sheet lifts off it.
-        "absolute inset-y-0 right-0 z-(--aia-layer-panel) flex min-h-0 min-w-0 flex-col border-l bg-(--aia-elevation-surface-ground)",
-        !dragging && SLIDE,
+        // One white surface, docked edge to edge; the left border separates
+        // it from the list.
+        "absolute inset-y-0 right-0 z-(--aia-layer-panel) flex min-h-0 min-w-0 flex-col border-l bg-background",
+        // Off while dragging, explicitly: animate-in's duration-300 would
+        // otherwise turn the default `transition: all` on and the width
+        // would trail the pointer.
+        !dragging && !resizing ? SLIDE : "transition-none",
         "animate-in duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] fade-in-0 slide-in-from-right-6 motion-reduce:animate-none",
         leaving &&
           "animate-out duration-150 fade-out-0 fill-mode-forwards slide-out-to-right-6"
       )}
     >
+      {!expanded && (
+        <PanelEdge
+          dragging={resizing}
+          onPointerDown={startResize}
+          onNudge={nudgeDocked}
+          onReset={() => {
+            setDocked(panelRef.current?.parentElement ?? null, null)
+            saveDocked(null)
+          }}
+        />
+      )}
       {/* Two toolbars in one slot, crossfading: reading tools and the edit
           bar never shift the sheet below. */}
       {/* Editing, the bar turns white, a header over the form: the same
           slot and height, so nothing below moves. */}
       <div
         className={cn(
-          "grid h-14 shrink-0 items-center border-b px-6 transition-[background-color,border-color] duration-200 motion-reduce:transition-none [&>*]:[grid-area:1/1]",
-          editing ? "bg-background" : "border-transparent"
+          "grid h-14 shrink-0 items-center border-b bg-background px-6 [&>*]:[grid-area:1/1]"
         )}
       >
         <div
@@ -346,10 +429,10 @@ export function RecordPanel({
         </div>
       </div>
 
-      {/* The sheet: white, inset from the panel's ground — the same frame
+      {/* The sheet fills the panel under the toolbar — the same frame
           reading and editing, so Edit moves nothing. */}
-      <div className="flex min-h-0 flex-1 flex-col px-6 pt-6 pb-6">
-        <div className="flex min-h-0 flex-1 overflow-hidden rounded-xl border bg-background">
+      <div className="flex min-h-0 flex-1 flex-col">
+        <div className="flex min-h-0 flex-1 overflow-hidden bg-background">
           {/* The document takes whatever the form leaves. Opening, the form
               holds its docked width while the panel widens, so the panel's
               own width is the only thing animating and the document is
@@ -397,7 +480,7 @@ export function RecordPanel({
             }}
             className={cn(
               "flex min-w-0 shrink-0 flex-col",
-              !dragging && !panelMoving && SLIDE
+              !dragging && !panelMoving ? SLIDE : "transition-none"
             )}
           >
             {children}
@@ -468,7 +551,7 @@ export function ToolButton({
       title={label}
       {...props}
       className={cn(
-        "size-8 rounded-full text-icon hover:bg-background hover:text-foreground disabled:opacity-35 [&_svg]:size-4!",
+        "size-8 rounded-full text-icon hover:bg-accent hover:text-foreground disabled:opacity-35 [&_svg]:size-4!",
         danger && "hover:text-destructive",
         className
       )}
@@ -515,6 +598,48 @@ export function SyncTool({
  * it (pane-resizer): a hairline with a slim pill, brand while hovered,
  * focused or dragged. Drag it, or nudge it with the arrow keys.
  */
+/**
+ * The docked panel's left edge, as a resize handle: the border turns brand
+ * with the divider's pill while hovered, focused or dragged. Drag it, nudge
+ * it with the arrow keys, or double-click to go back to the default width.
+ */
+function PanelEdge({
+  dragging,
+  onPointerDown,
+  onNudge,
+  onReset,
+}: {
+  dragging: boolean
+  onPointerDown: (event: React.PointerEvent) => void
+  onNudge: (by: number) => void
+  onReset: () => void
+}) {
+  return (
+    <div
+      role="separator"
+      aria-orientation="vertical"
+      aria-label="Resize the panel"
+      tabIndex={0}
+      data-dragging={dragging || undefined}
+      onPointerDown={onPointerDown}
+      onDoubleClick={onReset}
+      onKeyDown={(event) => {
+        if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+          event.preventDefault()
+          event.stopPropagation()
+          onNudge(event.key === "ArrowLeft" ? 24 : -24)
+        }
+      }}
+      className="group/edge absolute inset-y-0 -left-px z-20 flex w-px cursor-col-resize touch-none items-center justify-center transition-colors duration-150 outline-none after:absolute after:inset-y-0 after:left-1/2 after:w-3 after:-translate-x-1/2 hover:bg-primary focus-visible:bg-primary data-dragging:bg-primary"
+    >
+      <span
+        aria-hidden
+        className="h-7 w-1 shrink-0 rounded-full bg-(--aia-border-bold) opacity-0 transition-[height,background-color,opacity] duration-150 group-hover/edge:h-10 group-hover/edge:bg-primary group-hover/edge:opacity-100 group-focus-visible/edge:h-10 group-focus-visible/edge:bg-primary group-focus-visible/edge:opacity-100 group-data-dragging/edge:h-10 group-data-dragging/edge:bg-primary group-data-dragging/edge:opacity-100 motion-reduce:transition-none"
+      />
+    </div>
+  )
+}
+
 function DocDivider({
   visible,
   dragging,

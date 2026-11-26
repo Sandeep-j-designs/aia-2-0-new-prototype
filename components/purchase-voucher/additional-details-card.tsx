@@ -1,11 +1,20 @@
 "use client"
 
 import { PlusIcon } from "@/components/icons"
-import { useWatch } from "react-hook-form"
+import { useFormContext, useWatch } from "react-hook-form"
 
-import type { FieldConfiguration } from "@/lib/purchase-voucher/additional-fields"
+import type { Option } from "@/lib/options"
+import {
+  additionalSections,
+  type FieldConfiguration,
+} from "@/lib/purchase-voucher/additional-fields"
+import { branches } from "@/lib/purchase-voucher/masters"
 import type { PurchaseVoucher } from "@/lib/purchase-voucher/schema"
 import { Button } from "@/components/ui/button"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { FieldGroup } from "@/components/ui/field"
+import { AdditionalFieldControl } from "./dialogs/additional-fields-dialog"
+import { useMasters } from "./masters-provider"
 
 export function AdditionalDetailsCard({
   configuration,
@@ -42,5 +51,53 @@ export function AdditionalDetailsCard({
         {filled > 0 ? "Edit Details" : "Add Details"}
       </Button>
     </div>
+  )
+}
+
+/**
+ * The record panel's Additional Details: the sections Field Configuration
+ * has on, laid out inline like Bill Details, so they read with the rest of
+ * the voucher and edit in place instead of behind a dialog.
+ */
+export function AdditionalDetailsSection({
+  configuration,
+}: {
+  configuration: FieldConfiguration
+}) {
+  const { control } = useFormContext<PurchaseVoucher>()
+  const { vendors } = useMasters()
+  const parties: Option[] = [...branches, ...vendors]
+  const sections = additionalSections.filter(
+    (section) => configuration[section.id].enabled
+  )
+  if (sections.length === 0) return null
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Additional Details</CardTitle>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-6">
+        {sections.map((section) => (
+          <div key={section.id} className="flex flex-col gap-3">
+            {sections.length > 1 && (
+              <h3 className="text-label-medium text-label">{section.title}</h3>
+            )}
+            <FieldGroup className="grid gap-x-5 gap-y-4 @md:grid-cols-2 @2xl:grid-cols-4">
+              {section.fields
+                .filter((field) => configuration[section.id].fields[field.id])
+                .map((field) => (
+                  <AdditionalFieldControl
+                    key={field.id}
+                    control={control}
+                    field={field}
+                    parties={parties}
+                  />
+                ))}
+            </FieldGroup>
+          </div>
+        ))}
+      </CardContent>
+    </Card>
   )
 }

@@ -15,19 +15,21 @@ import {
   type ReceiptStatus,
 } from "./receipt-notes"
 
-export type ReceiptTab = "all" | ReceiptStatus
+/** Partly billed still awaits a bill; returned notes are only under All. */
+export type ReceiptTab = "all" | "awaiting-bill" | "billed"
 
 export const RECEIPT_TABS: { value: ReceiptTab; label: string }[] = [
   { value: "all", label: "All receipt notes" },
-  { value: "to-bill", label: "To Bill" },
-  { value: "partly-billed", label: "Partly Billed" },
+  { value: "awaiting-bill", label: "Awaiting bill" },
   { value: "billed", label: "Billed" },
-  { value: "returned", label: "Returned" },
 ]
 
 export const inReceiptTab =
   (tab: ReceiptTab, links: LineLink[]) => (grn: ReceiptNote) =>
-    tab === "all" || receiptStatus(grn, links) === tab
+    tab === "all" ||
+    (tab === "awaiting-bill"
+      ? ["awaiting-bill", "partly-billed"].includes(receiptStatus(grn, links))
+      : receiptStatus(grn, links) === tab)
 
 export type ReceiptColumnId =
   | "grnNo"
@@ -149,7 +151,7 @@ export function matchesReceipt(
 }
 
 const STATUS_RANK: Record<ReceiptStatus, number> = {
-  "to-bill": 0,
+  "awaiting-bill": 0,
   "partly-billed": 1,
   billed: 2,
   returned: 3,

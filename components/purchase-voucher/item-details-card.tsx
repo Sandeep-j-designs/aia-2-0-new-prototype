@@ -51,13 +51,15 @@ import {
 // to the right, while the other columns scroll, so the row's handle and the
 // figure being entered are always in view.
 // Collapsed borders don't travel with sticky cells, so the column rule is an
-// inset shadow, plus a soft edge over the columns scrolling beneath.
+// inset shadow, plus a soft edge over the columns scrolling beneath. The
+// right pins drop the table's own border too: its slot stays put while the
+// row scrolls, and the text passing under showed through it as a slit.
 const PIN_CHECK =
   "sticky left-0 z-(--aia-layer-sticky) shadow-[inset_-1px_0_0_var(--color-table-column-line),6px_0_8px_-6px_var(--aia-elevation-shadow-key-strong)]"
 const PIN_AMOUNT =
-  "sticky right-12 z-(--aia-layer-sticky) shadow-[inset_1px_0_0_var(--color-table-column-line),-6px_0_8px_-6px_var(--aia-elevation-shadow-key-strong)]"
+  "sticky right-12 border-l-0! z-(--aia-layer-sticky) shadow-[inset_1px_0_0_var(--color-table-column-line),-6px_0_8px_-6px_var(--aia-elevation-shadow-key-strong)]"
 const PIN_MENU =
-  "sticky right-0 z-(--aia-layer-sticky) shadow-[inset_1px_0_0_var(--color-table-column-line)]"
+  "sticky right-0 border-l-0! z-(--aia-layer-sticky) shadow-[inset_1px_0_0_var(--color-table-column-line)]"
 // Opaque, because content scrolls underneath.
 const PIN_BODY = "bg-background"
 
@@ -129,6 +131,7 @@ export function ItemDetailsCard({
                 <TableHeader className="bg-table-header">
                   <TableRow>
                     <TableHead
+                      data-edit-col="pin-left"
                       className={cn("w-10 bg-table-header", PIN_CHECK)}
                     >
                       <SelectAllCheckbox
@@ -151,7 +154,10 @@ export function ItemDetailsCard({
                         Amount
                       </span>
                     </TableHead>
-                    <TableHead className={cn("w-12 bg-table-header", PIN_MENU)}>
+                    <TableHead
+                      data-edit-col="pin-right"
+                      className={cn("w-12 bg-table-header", PIN_MENU)}
+                    >
                       <span className="sr-only">Row options</span>
                     </TableHead>
                   </TableRow>
@@ -166,7 +172,7 @@ export function ItemDetailsCard({
 
                     return (
                       <TableRow key={row.id} className="*:align-top">
-                        <TableCell className={cn(PIN_BODY, PIN_CHECK)}>
+                        <TableCell data-edit-col="pin-left" className={cn(PIN_BODY, PIN_CHECK)}>
                           <div className="flex h-control-large items-center">
                             <Checkbox
                               aria-label={`Select line ${lineNo}`}
@@ -304,7 +310,7 @@ export function ItemDetailsCard({
                             prefix="₹"
                           />
                         </TableCell>
-                        <TableCell className={cn(PIN_BODY, PIN_MENU)}>
+                        <TableCell data-edit-col="pin-right" className={cn(PIN_BODY, PIN_MENU)}>
                           <div className="flex h-control-large items-center">
                             <LineMenu
                               label={`Options for line ${lineNo}`}

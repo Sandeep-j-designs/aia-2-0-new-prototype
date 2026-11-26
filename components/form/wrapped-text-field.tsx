@@ -167,6 +167,7 @@ function WrappedTextarea({
       />
       <span
         id={counterId}
+        data-edit-only
         className={cn(
           "self-end text-body-small tabular-nums",
           atLimit ? "text-destructive" : "text-muted-foreground",

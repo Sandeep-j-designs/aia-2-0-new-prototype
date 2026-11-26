@@ -41,7 +41,11 @@ export type ReceiptNote = {
 }
 
 /** PRD fulfilment status for a receipt note. */
-export type ReceiptStatus = "to-bill" | "partly-billed" | "billed" | "returned"
+export type ReceiptStatus =
+  | "awaiting-bill"
+  | "partly-billed"
+  | "billed"
+  | "returned"
 
 /** Per line: accepted, and how much of it bills have covered. */
 export function receiptLineBilling(grn: ReceiptNote, links: LineLink[]) {
@@ -60,7 +64,7 @@ export function receiptStatus(
   if (accepted === 0) return "returned"
   const billing = receiptLineBilling(grn, links)
   if (billing.every((line) => line.billed >= line.accepted)) return "billed"
-  return billing.some((line) => line.billed > 0) ? "partly-billed" : "to-bill"
+  return billing.some((line) => line.billed > 0) ? "partly-billed" : "awaiting-bill"
 }
 
 /** The POs this receipt note was received against, by number. */

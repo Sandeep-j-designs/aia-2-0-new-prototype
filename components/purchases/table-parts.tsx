@@ -49,14 +49,12 @@ export function rowBackground({
   openable: boolean
 }) {
   return cn(
-    // Selected and open rows share the record panel's Mist ground, so the
-    // open row reads as part of the panel beside it.
-    selected ? "bg-(--aia-elevation-surface-ground)" : "bg-background",
-    // hover: tints the row itself (group-hover only reaches its children, so
-    // the middle cells stayed white); group-hover: tints the pinned cells.
-    openable &&
-      !selected &&
-      "hover:bg-(--aia-background-table-row-hovered) group-hover/row:bg-(--aia-background-table-row-hovered)"
+    // Selected and open rows: Foundations' selected-hovered, strong enough
+    // to survive a washed-out laptop panel.
+    selected ? "bg-(--aia-background-selected-hovered)" : "bg-background",
+    // Hover lays one ink layer over the row's own fill. hover: the row
+    // itself; group-hover: the pinned cells, which paint their own.
+    openable && "hover:bg-hover-layer group-hover/row:bg-hover-layer"
   )
 }
 
