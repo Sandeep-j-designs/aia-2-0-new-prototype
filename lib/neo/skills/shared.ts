@@ -18,12 +18,20 @@ import {
   findPo,
   findSo,
   findVendor,
+  has,
   hrefOf,
   money,
   poNoIn,
   soNoIn,
 } from "../records"
-import type { NeoAction, NeoDecisionItem, NeoRef, NeoTaskApi } from "../types"
+import type {
+  NeoAction,
+  NeoContext,
+  NeoDecisionItem,
+  NeoItemKind,
+  NeoRef,
+  NeoTaskApi,
+} from "../types"
 
 /**
  * Ask everything at once: one decision sheet with Neo's picks filled in and
@@ -239,4 +247,25 @@ export function reasonIn(text: string) {
   return reason && reason.length > 3
     ? reason.charAt(0).toUpperCase() + reason.slice(1)
     : undefined
+}
+
+const STATUS_WORDS =
+  /\b(status|where|how is|how's|show|details|what'?s happening|progress|stand)\b/i
+
+/**
+ * "Status of …", for a skill's own records: strongest when the request
+ * names one by number, a little weaker when it means the one on screen,
+ * so a number typed over another kind of record still wins.
+ */
+export function statusMatch(
+  prompt: string,
+  context: NeoContext,
+  named: (text: string) => string | undefined,
+  kinds: NeoItemKind[]
+) {
+  if (!has(prompt, STATUS_WORDS)) return 0
+  if (named(prompt)) return 64
+  if (context.itemId && context.itemKind && kinds.includes(context.itemKind))
+    return 63
+  return 0
 }

@@ -14,7 +14,7 @@ import { nextGrnNumber } from "@/lib/purchase-orders/receipt-notes"
 import { TOLERANCE } from "@/lib/purchase-orders/matching"
 import { godowns, items as itemMasters } from "@/lib/purchase-voucher/masters"
 import { TODAY } from "@/lib/purchases/bills"
-import { settle, stores } from "../bridge"
+import { settle, stores } from "../../bridge"
 import {
   day,
   findVendor,
@@ -24,8 +24,8 @@ import {
   parseLines,
   poNoIn,
   qty,
-} from "../records"
-import type { NeoTask } from "../types"
+} from "../../records"
+import type { NeoTask } from "../../types"
 import {
   allowed,
   decide,
@@ -33,7 +33,7 @@ import {
   poStatusText,
   receivable,
   whichOrder,
-} from "./shared"
+} from "../shared"
 
 const num = (value: unknown) => Number(value) || 0
 

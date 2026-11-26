@@ -10,16 +10,16 @@ import {
 } from "@/lib/purchase-voucher/schema"
 import type { PurchaseBill } from "@/lib/purchases/bills"
 import { reviewState } from "@/lib/purchases/table"
-import { settle, stores } from "../bridge"
-import { billNoIn, findBill, has, hrefOf, money, plural } from "../records"
-import type { NeoOption, NeoTask, NeoTaskApi } from "../types"
-import { allowed, decide } from "./shared"
+import { settle, stores } from "../../bridge"
+import { billNoIn, findBill, has, hrefOf, money, plural } from "../../records"
+import type { NeoOption, NeoTask, NeoTaskApi } from "../../types"
+import { allowed, decide } from "../shared"
 
 const UNORDERED = "__unordered"
 const LEAVE = "__leave"
 
 /** Bills a run can approve: read, not held as duplicates. */
-const ready = (bill: PurchaseBill) =>
+export const ready = (bill: PurchaseBill) =>
   bill.status === "review" && reviewState(bill) === "ready"
 
 /** How a bill stands against its order, in a few words. */
@@ -39,7 +39,7 @@ function standing(bill: PurchaseBill, orderId?: string) {
  * the ones the person confirms. One question per bill; red differences
  * default to leaving the bill for review on screen. Flags never block.
  */
-async function matchAndApprove(api: NeoTaskApi, bills: PurchaseBill[]) {
+export async function matchAndApprove(api: NeoTaskApi, bills: PurchaseBill[]) {
   if (!(await allowed(api, "purchase.edit", "approve purchase bills")))
     return "Not allowed"
   if (!(await allowed(api, "links.confirm", "link bills to orders")))
@@ -158,7 +158,10 @@ async function matchAndApprove(api: NeoTaskApi, bills: PurchaseBill[]) {
               : undefined,
         options,
         recommended,
-        other: { fallback: LEAVE, placeholder: "A note; the bill stays for review" },
+        other: {
+          fallback: LEAVE,
+          placeholder: "A note; the bill stays for review",
+        },
       }
     }),
     [
@@ -306,56 +309,5 @@ export const billMatch: NeoTask = {
         `Leaving out ${held.map((b) => b.voucherNo).join(", ")}: held as ${held.length === 1 ? "a duplicate" : "duplicates"}.`
       )
     return matchAndApprove(api, bills)
-  },
-}
-
-/** Bills dropped in the chat: uploaded to Purchases, read, then matched. */
-export const billUpload: NeoTask = {
-  id: "bill-upload",
-  title: "Upload purchase bills",
-  match: (_p, _ctx, attachments) => (attachments?.length ? 90 : 0),
-  run: async (api) => {
-    const s = stores()
-    const files = api.attachments.map((a) => ({
-      name: a.name,
-      pages: 1,
-      sizeKb: Math.max(1, Math.round((a.size ?? 120_000) / 1024)),
-    }))
-    const up = await api.step(
-      `Uploading ${plural(files.length, "file")} to Purchases`,
-      undefined,
-      "upload"
-    )
-    const added = s.bills.upload(files)
-    up(`Uploaded ${plural(files.length, "file")}`)
-    api.touch(added.map((b) => b.id))
-    const read = await api.step(
-      `Reading ${plural(files.length, "bill")}`,
-      undefined,
-      "read"
-    )
-    // The prototype's reader takes 2.6s, plus a beat per extra file.
-    await api.wait(2800 + (files.length - 1) * 900)
-    await settle()
-    const bills = added
-      .map((b) => stores().bills.get(b.id))
-      .filter((b): b is PurchaseBill => !!b)
-    read(
-      bills
-        .map(
-          (b) =>
-            `${b.voucherNo} · ${vendorName(b.vendorId)} · ${money(b.amount)}`
-        )
-        .join("; ")
-    )
-    const readable = bills.filter(ready)
-    if (!readable.length) {
-      await api.say(
-        "I couldn't read these yet. They're in Purchases › Needs review.",
-        [{ label: "Open Needs review", href: "/purchases?tab=review" }]
-      )
-      return "Uploaded"
-    }
-    return matchAndApprove(api, readable)
   },
 }

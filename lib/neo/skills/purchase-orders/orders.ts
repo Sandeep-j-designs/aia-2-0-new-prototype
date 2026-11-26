@@ -28,7 +28,7 @@ import {
 } from "@/lib/purchase-voucher/masters"
 import { itemAmount } from "@/lib/purchase-voucher/totals"
 import { TODAY } from "@/lib/purchases/bills"
-import { settle, stores } from "../bridge"
+import { settle, stores } from "../../bridge"
 import {
   dateAfter,
   day,
@@ -41,8 +41,8 @@ import {
   poNoIn,
   qty,
   type ParsedLine,
-} from "../records"
-import type { NeoOption, NeoTask, NeoTaskApi } from "../types"
+} from "../../records"
+import type { NeoOption, NeoTask, NeoTaskApi } from "../../types"
 import {
   allowed,
   decide,
@@ -50,7 +50,7 @@ import {
   poStatusText,
   reasonIn,
   whichOrder,
-} from "./shared"
+} from "../shared"
 
 const num = (value: unknown) => Number(value) || 0
 

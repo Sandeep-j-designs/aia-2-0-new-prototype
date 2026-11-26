@@ -20,7 +20,7 @@ import {
   salesOrderSchema,
   type SalesOrderForm,
 } from "@/lib/sales-orders/schema"
-import { settle, stores } from "../bridge"
+import { settle, stores } from "../../bridge"
 import {
   dateAfter,
   day,
@@ -33,9 +33,9 @@ import {
   qty,
   soNoIn,
   type ParsedLine,
-} from "../records"
-import type { NeoOption, NeoTask, NeoTaskApi } from "../types"
-import { decide, reasonIn, soLink, whichSalesOrder } from "./shared"
+} from "../../records"
+import type { NeoOption, NeoTask, NeoTaskApi } from "../../types"
+import { decide, reasonIn, soLink, whichSalesOrder } from "../shared"
 
 const num = (value: unknown) => Number(value) || 0
 

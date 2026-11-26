@@ -7,7 +7,7 @@ import { opensInCanvas } from "@/lib/neo/canvas"
 import { takeFiles } from "@/lib/neo/files"
 import { isNeoHref, NEO_HREF, onNeoPage } from "@/lib/neo/route"
 import { subscribeNeoSelection } from "@/lib/neo/selection"
-import { fallbackFor, pickTask } from "@/lib/neo/tasks"
+import { fallbackFor, pickTask } from "@/lib/neo/skills"
 import type {
   NeoAction,
   NeoAttachment,
@@ -240,15 +240,12 @@ export const useNeoRuntime = () => {
   const patchRun = (id: string, p: Partial<NeoRun>) =>
     setRuns((rs) => rs.map((r) => (r.id === id ? { ...r, ...p } : r)))
 
-  const goTo = useCallback(
-    (ref: NeoRef) => {
-      if (!ref.href) return
-      const fromNeo = onNeoPage(routeRef.current.pathname)
-      routeRef.current.router.push(ref.href)
-      dockAfter(fromNeo, ref.href)
-    },
-    []
-  )
+  const goTo = useCallback((ref: NeoRef) => {
+    if (!ref.href) return
+    const fromNeo = onNeoPage(routeRef.current.pathname)
+    routeRef.current.router.push(ref.href)
+    dockAfter(fromNeo, ref.href)
+  }, [])
 
   /* ------------------------------------------------------------- runs */
 
