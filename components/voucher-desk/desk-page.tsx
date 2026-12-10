@@ -78,6 +78,7 @@ import { DESK_COPY, UploadDialog } from "@/components/purchases/upload-dialog"
 import { useColumnWidths } from "@/components/table/use-column-widths"
 import { useBills } from "@/components/purchases/bills-provider"
 import { useDesk } from "./desk-provider"
+import { replaceAddress } from "@/lib/address"
 
 const KINDS: DeskKind[] = ["purchase", "purchase-order", "sales-order"]
 const SOURCES: DeskSource[] = ["email", "whatsapp", "upload"]
@@ -164,7 +165,7 @@ export function DeskPage() {
     setPage(0)
     setSelected(new Set())
     scroller.current?.scrollTo({ top: 0, left: 0 })
-    window.history.replaceState(null, "", `/inbox?tab=${next}`)
+    replaceAddress(`/inbox?tab=${next}`)
   }
 
   function select(ids: string[], on: boolean) {

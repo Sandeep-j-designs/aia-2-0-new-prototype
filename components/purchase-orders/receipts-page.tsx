@@ -63,6 +63,7 @@ import { RecordLayout } from "@/components/record/record-panel"
 import { ReceiptRecordPanel } from "./receipt-view"
 import { useOrders } from "./orders-provider"
 import { ReceiptStatusCell } from "./statuses"
+import { replaceAddress } from "@/lib/address"
 
 /**
  * Receipt Notes: every GRN, across orders (P2P PRD: one receipt note can
@@ -144,9 +145,7 @@ export function ReceiptsPage() {
     setPage(0)
     setSelected(new Set())
     scroller.current?.scrollTo({ top: 0, left: 0 })
-    window.history.replaceState(
-      null,
-      "",
+    replaceAddress(
       next === "all" ? "/receipt-notes" : `/receipt-notes?tab=${next}`
     )
   }
@@ -171,11 +170,7 @@ export function ReceiptsPage() {
     setOpenId(id)
     if (!id) setExpanded(false)
     const base = tab === "all" ? "/receipt-notes" : `/receipt-notes?tab=${tab}`
-    window.history.replaceState(
-      null,
-      "",
-      id ? `${base}${tab === "all" ? "?" : "&"}id=${id}` : base
-    )
+    replaceAddress(id ? `${base}${tab === "all" ? "?" : "&"}id=${id}` : base)
   }
 
   // A link to a receipt note that isn't here: say so and drop it.

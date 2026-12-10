@@ -65,6 +65,7 @@ import { RecordLayout } from "@/components/record/record-panel"
 import { OrderRecordPanel } from "./order-view"
 import { useSalesOrders } from "./orders-provider"
 import { ProgressCell, StatusCell } from "./statuses"
+import { replaceAddress } from "@/lib/address"
 
 /** Sales Orders list: the Purchases list's frame and parts. */
 export function OrdersPage() {
@@ -147,9 +148,7 @@ export function OrdersPage() {
     setSelected(new Set())
     scroller.current?.scrollTo({ top: 0, left: 0 })
     // Native history: no server round trip, so the rows change at once.
-    window.history.replaceState(
-      null,
-      "",
+    replaceAddress(
       next === "all" ? "/sales-orders" : `/sales-orders?tab=${next}`
     )
   }
@@ -178,11 +177,7 @@ export function OrdersPage() {
     setOpenId(id)
     if (!id) setExpanded(false)
     const base = tab === "all" ? "/sales-orders" : `/sales-orders?tab=${tab}`
-    window.history.replaceState(
-      null,
-      "",
-      id ? `${base}${tab === "all" ? "?" : "&"}id=${id}` : base
-    )
+    replaceAddress(id ? `${base}${tab === "all" ? "?" : "&"}id=${id}` : base)
   }
 
   // A link to an order that isn't here: say so and drop it from the address.

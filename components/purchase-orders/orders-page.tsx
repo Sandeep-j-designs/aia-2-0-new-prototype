@@ -109,6 +109,7 @@ import { ChevronDownIcon } from "@/components/icons"
 import { OrderRecordPanel } from "./order-view"
 import { useOrders } from "./orders-provider"
 import { ORDER_STATUS, ProgressCell, StatusCell } from "./statuses"
+import { replaceAddress } from "@/lib/address"
 
 /** Purchase Orders list: the Purchases list's frame and parts. */
 export function OrdersPage() {
@@ -302,7 +303,7 @@ export function OrdersPage() {
     setSelected(new Set())
     scroller.current?.scrollTo({ top: 0, left: 0 })
     // Native history: no server round trip, so the rows change at once.
-    window.history.replaceState(null, "", address("list", next, null))
+    replaceAddress(address("list", next, null))
   }
 
   function exportChain() {
@@ -318,14 +319,15 @@ export function OrdersPage() {
     a.click()
     URL.revokeObjectURL(url)
     toast(`Exported ${rows.length - 1} order lines`, {
-      description: "One row per PO line, with its receipt notes, bills and payments.",
+      description:
+        "One row per PO line, with its receipt notes, bills and payments.",
       closeButton: true,
     })
   }
 
   function changeHighlight(next: MapHighlight) {
     setHighlight(next)
-    window.history.replaceState(null, "", address("map", next, openId))
+    replaceAddress(address("map", next, openId))
   }
 
   function pickOnMap(pick: MapPick, review?: boolean) {
@@ -358,11 +360,7 @@ export function OrdersPage() {
     setPage(0)
     scroller.current?.scrollTo({ top: 0, left: 0 })
     // The open order stays open: it's the same order in either view.
-    window.history.replaceState(
-      null,
-      "",
-      address(next, next === "list" ? tab : highlight, openId)
-    )
+    replaceAddress(address(next, next === "list" ? tab : highlight, openId))
   }
 
   function select(ids: string[], on: boolean) {
@@ -394,11 +392,7 @@ export function OrdersPage() {
     setOpenId(id)
     if (id) setMapPick(null)
     if (!id) setExpanded(false)
-    window.history.replaceState(
-      null,
-      "",
-      address(where, where === "list" ? tab : highlight, id)
-    )
+    replaceAddress(address(where, where === "list" ? tab : highlight, id))
   }
 
   // A link to an order that isn't here: say so and drop it from the address.
@@ -758,8 +752,9 @@ export function OrdersPage() {
                           <span className="truncate">
                             {highlight === "all"
                               ? "Highlight"
-                              : MAP_HIGHLIGHTS.find((t) => t.value === highlight)
-                                  ?.label}
+                              : MAP_HIGHLIGHTS.find(
+                                  (t) => t.value === highlight
+                                )?.label}
                           </span>
                           <ChevronDownIcon />
                         </Button>

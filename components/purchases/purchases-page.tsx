@@ -4,7 +4,6 @@ import * as React from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import { toast } from "sonner"
 
-
 import {
   branches,
   purchaseLedgers,
@@ -51,6 +50,7 @@ import { useGridKeyboard } from "./use-grid-keyboard"
 import { useColumnWidths } from "@/components/table/use-column-widths"
 import type { SetWidths } from "@/lib/table/column-sizing"
 import { downloadBillFile } from "@/lib/purchases/download"
+import { replaceAddress } from "@/lib/address"
 
 // Bill uploads' dragged widths last the browser session, like the bills
 // tables' arrangement (use-column-layout).
@@ -219,11 +219,7 @@ export function PurchasesPage() {
     pageScroller.current?.scrollTo({ top: 0, left: 0 })
     // Native history: the URL follows without a server round trip, so the
     // rows change in the same frame as the click.
-    window.history.replaceState(
-      null,
-      "",
-      next === "all" ? "/purchases" : `/purchases?tab=${next}`
-    )
+    replaceAddress(next === "all" ? "/purchases" : `/purchases?tab=${next}`)
   }
 
   function select(ids: string[], on: boolean) {
@@ -249,18 +245,14 @@ export function PurchasesPage() {
     toast("That bill isn't in All bills any more", {
       description: "It may have been deleted.",
     })
-    window.history.replaceState(null, "", "/purchases")
+    replaceAddress("/purchases")
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [openId])
 
   function showRecord(id: string | null) {
     setOpenId(id)
     if (!id) setExpanded(false)
-    window.history.replaceState(
-      null,
-      "",
-      id ? `/purchases?id=${id}` : "/purchases"
-    )
+    replaceAddress(id ? `/purchases?id=${id}` : "/purchases")
   }
 
   function deleteRecord(bill: PurchaseBill) {
@@ -514,7 +506,9 @@ export function PurchasesPage() {
               {
                 label: "Show on map",
                 onSelect: () =>
-                  router.push(`/purchase-orders?view=map&focus=bill:${bill.id}`),
+                  router.push(
+                    `/purchase-orders?view=map&focus=bill:${bill.id}`
+                  ),
               },
             ]
           : []),
