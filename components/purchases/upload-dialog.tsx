@@ -50,6 +50,49 @@ const UPLOAD_TIPS = [
 
 type Picked = { key: string; file: BillFile; error?: string }
 
+/** What the dialog says: Purchases asks for bills, Voucher Desk for anything. */
+export type UploadCopy = {
+  title: string
+  description: string
+  drop: string
+  release: string
+  choose: string
+  tips: string[]
+  upload: (count: number) => string
+  other: string
+}
+
+const PURCHASE_COPY: UploadCopy = {
+  title: "Upload purchases",
+  description:
+    "Each file is read into a purchase voucher and waits in Needs review.",
+  drop: "Drop purchase bills here",
+  release: "Release to add your bills",
+  choose: "Choose purchase bills",
+  tips: UPLOAD_TIPS,
+  upload: (count) =>
+    count > 1 ? `Upload ${count} purchases` : "Upload purchase",
+  other: "Other ways to send purchase bills",
+}
+
+export const DESK_COPY: UploadCopy = {
+  title: "Upload documents",
+  description:
+    "Each file is read, sorted by what it is, and waits in Need review.",
+  drop: "Drop bills and orders here",
+  release: "Release to add your documents",
+  choose: "Choose documents",
+  tips: [
+    "Purchase bills, your purchase orders and customers’ orders can go in together.",
+    "Each file is sorted by what it is. If one is sorted wrong, change Post as on its review screen.",
+    "Keep the party’s GSTIN, document number and date readable.",
+    "Nothing is created until you approve it in Need review.",
+  ],
+  upload: (count) =>
+    count > 1 ? `Upload ${count} documents` : "Upload document",
+  other: "Other ways to send documents",
+}
+
 /**
  * Pick or drop purchase files; each one is read into a bill for review.
  * Split mode takes one PDF holding several purchases and splits it.
@@ -62,11 +105,13 @@ export function UploadDialog({
   onOpenChange,
   onUpload,
   mode = "upload",
+  copy = PURCHASE_COPY,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   onUpload: (files: BillFile[]) => void
   mode?: "upload" | "split"
+  copy?: UploadCopy
 }) {
   const split = mode === "split"
   const accept = split ? ".pdf" : ACCEPT
@@ -93,7 +138,7 @@ export function UploadDialog({
           : undefined
       return {
         key: `${file.name}-${file.size}-${file.lastModified}`,
-        file: { name: file.name, sizeKb, pages: 1 },
+        file: { name: file.name, sizeKb, pages: 1, blob: file },
         error,
       }
     })
@@ -129,12 +174,12 @@ export function UploadDialog({
       >
         <DialogHeader className="mb-3">
           <DialogTitle className="text-heading-medium">
-            {split ? "Split a PDF into bills" : "Upload purchases"}
+            {split ? "Split a PDF into bills" : copy.title}
           </DialogTitle>
           <DialogDescription className="sr-only">
             {split
               ? "Drop a PDF with many bills. We find where each bill starts for your review."
-              : "Each file is read into a purchase voucher and waits in Needs review."}
+              : copy.description}
           </DialogDescription>
         </DialogHeader>
 
@@ -168,10 +213,10 @@ export function UploadDialog({
                 {over
                   ? split
                     ? "Release to add the PDF"
-                    : "Release to add your bills"
+                    : copy.release
                   : split
                     ? "Drop a PDF with many bills"
-                    : "Drop purchase bills here"}
+                    : copy.drop}
               </span>
               <span className="mt-1 text-body-small text-label">
                 or{" "}
@@ -205,7 +250,7 @@ export function UploadDialog({
                 </span>
               )}
               <input
-                aria-label={split ? "Choose a PDF" : "Choose purchase bills"}
+                aria-label={split ? "Choose a PDF" : copy.choose}
                 type="file"
                 accept={accept}
                 multiple={!split}
@@ -268,7 +313,7 @@ export function UploadDialog({
               </CollapsibleTrigger>
               <CollapsibleContent>
                 <ul className="flex list-disc flex-col gap-1.5 pr-4 pb-3.5 pl-10 text-body-small text-muted-foreground marker:text-icon">
-                  {UPLOAD_TIPS.map((line) => (
+                  {copy.tips.map((line) => (
                     <li key={line}>{line}</li>
                   ))}
                 </ul>
@@ -285,7 +330,13 @@ export function UploadDialog({
             <Button
               disabled={ready.length === 0}
               onClick={() => {
-                onUpload(ready.map((p) => p.file))
+                // The viewer shows the real file; its URL lives as long as the tab.
+                onUpload(
+                  ready.map((p) => ({
+                    ...p.file,
+                    url: p.file.blob && URL.createObjectURL(p.file.blob),
+                  }))
+                )
                 close(false)
               }}
             >
@@ -294,17 +345,15 @@ export function UploadDialog({
                   <ScissorsIcon />
                   Split PDF
                 </>
-              ) : ready.length > 1 ? (
-                `Upload ${ready.length} purchases`
               ) : (
-                "Upload purchase"
+                copy.upload(ready.length)
               )}
             </Button>
           </DialogFooter>
         ) : (
           !split && (
             <section
-              aria-label="Other ways to send purchase bills"
+              aria-label={copy.other}
               className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t pt-3 text-body-small text-label"
             >
               <span className="text-body-small-strong">Or send in</span>

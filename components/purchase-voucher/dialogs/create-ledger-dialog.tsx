@@ -45,6 +45,8 @@ type CreateLedgerDialogProps = {
   onCreated: (ledger: Ledger) => void
   /** Prefills the name, e.g. with what was typed in the ledger search. */
   defaultName?: string
+  /** Prefills more of the master, e.g. with what was read from a bill. */
+  defaults?: Partial<LedgerMaster>
 }
 
 export function CreateLedgerDialog({
@@ -52,6 +54,7 @@ export function CreateLedgerDialog({
   onOpenChange,
   onCreated,
   defaultName = "",
+  defaults,
 }: CreateLedgerDialogProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -65,6 +68,7 @@ export function CreateLedgerDialog({
         {/* Mounted only while open, so every visit starts empty. */}
         <CreateLedgerForm
           defaultName={defaultName}
+          defaults={defaults}
           onCreated={(ledger) => {
             onCreated(ledger)
             onOpenChange(false)
@@ -77,15 +81,17 @@ export function CreateLedgerDialog({
 
 function CreateLedgerForm({
   defaultName,
+  defaults,
   onCreated,
 }: {
   defaultName: string
+  defaults?: Partial<LedgerMaster>
   onCreated: (ledger: Ledger) => void
 }) {
   const { addLedger } = useMasters()
   const form = useForm<LedgerMaster>({
     resolver: zodResolver(ledgerMasterSchema),
-    defaultValues: { ...emptyLedgerMaster, name: defaultName },
+    defaultValues: { ...emptyLedgerMaster, name: defaultName, ...defaults },
   })
   const { control } = form
 

@@ -80,9 +80,7 @@ export type OrderTotals = {
 
 const paise = (value: number) => Math.round(value * 100) / 100
 
-export function orderTotals(
-  order: DefaultValues<SalesOrderForm>
-): OrderTotals {
+export function orderTotals(order: DefaultValues<SalesOrderForm>): OrderTotals {
   const sum = (lines: { amount?: string }[] | undefined) =>
     paise((lines ?? []).reduce((total, line) => total + num(line?.amount), 0))
   const items = sum(order.items as { amount?: string }[])
@@ -188,7 +186,7 @@ export const soId = (soNo: string) => soNo.toLowerCase().replace(/\//g, "-")
 
 type LineSpec = { itemId: string; qty: number; rate: number; discount?: number }
 
-type OrderSpec = {
+export type OrderSpec = {
   customerId: string
   branchId?: string
   soNo: string

@@ -508,6 +508,16 @@ export function PurchasesPage() {
     if (bill.status === "approved")
       return [
         { label: "View voucher", onSelect: () => open(bill) },
+        // Only a bill some order holds has a place on the Purchases Map.
+        ...(orders.links.some((l) => l.from.docId === bill.id)
+          ? [
+              {
+                label: "Show on map",
+                onSelect: () =>
+                  router.push(`/purchase-orders?view=map&focus=bill:${bill.id}`),
+              },
+            ]
+          : []),
         ...(bill.syncStatus !== "synced" && bill.syncStatus !== "syncing"
           ? [{ label: "Sync to Tally", onSelect: () => openSync([bill.id]) }]
           : []),

@@ -259,19 +259,34 @@ html[data-neo-open] [data-sonner-toaster][data-y-position="bottom"] {
     color 180ms ease;
 }
 
-/* Neo › Chat home: chips lift on hover; the home rises in once over a soft
-   brand tint falling from the top. */
-.neo-home-chip {
+/* Neo › Chat home: the prompt box and its starters are one raised card that
+   Neo stands behind. The shadow falls below it, so Neo reads as behind the
+   card, not cut off by a line. Typing in it lights the edge; the starters'
+   tray sits on a faint brand wash under a hairline. */
+.neo-home-card {
+  box-shadow:
+    0 1px 2px var(--aia-elevation-shadow-key),
+    0 14px 32px -16px
+      color-mix(in srgb, var(--aia-background-brand-bold) 28%, transparent);
   transition:
     border-color 180ms ease,
-    box-shadow 180ms ease,
-    color 180ms ease;
+    box-shadow 180ms ease;
 }
-.neo-home-chip:hover {
+.neo-home-card:has(textarea:focus) {
   border-color: var(--aia-border-brand);
-  color: var(--aia-text);
-  box-shadow: 0 4px 12px -6px
-    color-mix(in srgb, var(--aia-background-brand-bold) 30%, transparent);
+  box-shadow:
+    0 1px 2px var(--aia-elevation-shadow-key),
+    0 0 0 3px
+      color-mix(in srgb, var(--aia-background-brand-bold) 10%, transparent),
+    0 16px 36px -16px
+      color-mix(in srgb, var(--aia-background-brand-bold) 34%, transparent);
+}
+.neo-home-tray {
+  background: color-mix(
+    in srgb,
+    var(--aia-background-brand-bold) 3%,
+    var(--aia-elevation-surface)
+  );
 }
 .neo-home-rise {
   animation: neo-home-rise 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
@@ -443,15 +458,83 @@ html[data-neo-open] [data-sonner-toaster][data-y-position="bottom"] {
   color: var(--aia-text-subtlest);
 }
 
+/* Neo character: code rain in the visor (components/neo/neo-mark.tsx).
+   Trails fall from above the visor to below it; the visor mask clips them. */
+.neo-rain {
+  mix-blend-mode: screen;
+  opacity: 0.8;
+}
+.neo-rain-col {
+  stroke-width: 1.8;
+  stroke-dasharray: 2.2 3.4;
+  animation: neo-rain var(--rain-dur) linear infinite;
+}
+.neo-rain {
+  transition: opacity 0.3s ease-out;
+}
+/* One rain per state (STATES in neo-mark.tsx). */
+.neo-rain[data-rain="fast"] .neo-rain-col {
+  animation-duration: calc(var(--rain-dur) * 0.5);
+}
+.neo-rain[data-rain="slow"] .neo-rain-col {
+  animation-duration: calc(var(--rain-dur) * 1.8);
+}
+.neo-rain[data-rain="off"] {
+  opacity: 0;
+}
+/* syncing, and Undo's first moment: the code runs back up */
+.neo-rain[data-rain="rise"] .neo-rain-col {
+  animation-direction: reverse;
+  animation-duration: calc(var(--rain-dur) * 0.6);
+}
+/* failed: red, slowed nearly to a stop */
+.neo-rain[data-rain="red"] .neo-rain-col {
+  animation-duration: calc(var(--rain-dur) * 3);
+}
+.neo-rain[data-rain="red"] .neo-rain-tail {
+  stop-color: #e5484d;
+}
+.neo-rain[data-rain="red"] .neo-rain-head {
+  stop-color: #ff8a8f;
+}
+.neo-rain[data-paused] .neo-rain-col,
+.neo-rain[data-rain="frozen"] .neo-rain-col,
+.neo-rain[data-rain="off"] .neo-rain-col {
+  animation-play-state: paused;
+}
+@keyframes neo-rain {
+  from {
+    transform: translateY(80px);
+  }
+  to {
+    transform: translateY(240px);
+  }
+}
+/* Small marks only bob while Neo works. */
+.neo-mark-bob {
+  animation: neo-mark-bob 1.4s ease-in-out infinite;
+}
+@keyframes neo-mark-bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-9%);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .neo-breathe,
+  .neo-mark-bob,
+  .neo-rain-col,
   .neo-shimmer,
   .neo-prose.is-streaming .neo-w,
   .neo-reply-in,
   .neo-sheet-rise,
   .neo-question-enter,
   .neo-result-tile,
-  .neo-home-chip,
+  .neo-home-card,
   .neo-home-rise,
   .neo-orb-star,
   .neo-orb-halo,

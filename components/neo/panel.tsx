@@ -18,6 +18,7 @@ import { ContextChip } from "./context-chip"
 import { DropZone } from "./drop-zone"
 import { ArrowRight, History, Maximize, SquarePen, X } from "./icons"
 import { NeoMark } from "./neo-mark"
+import { useNeoMarkState } from "./use-neo-mark-state"
 import { ChatTitle } from "./page/chat-title"
 import { useNeo } from "./provider"
 import { Shortcuts } from "./shortcuts"
@@ -44,6 +45,7 @@ const ICON_BUTTON =
  */
 export function NeoPanel() {
   const neo = useNeo()
+  const markState = useNeoMarkState(neo)
   const box = useComposer(neo)
   const live = useLiveMessage(neo)
   const input = React.useRef<HTMLTextAreaElement>(null)
@@ -136,7 +138,7 @@ export function NeoPanel() {
         title="Ask Neo (Ctrl J)"
         className="fixed top-1/2 right-0 z-(--aia-layer-panel) flex -translate-y-1/2 flex-col items-center gap-2 rounded-l-xl border border-r-0 border-border bg-background px-1.5 py-3 text-foreground shadow-overlay outline-none hover:bg-hover focus-visible:shadow-focus-ring"
       >
-        <NeoMark className="size-6" live={!!neo.busy} />
+        <NeoMark className="size-6" state={markState} />
         <span className="text-body-small-strong [writing-mode:vertical-rl]">
           Ask Neo
         </span>
@@ -164,7 +166,7 @@ export function NeoPanel() {
           className="absolute inset-y-0 -left-1 z-10 hidden w-2 cursor-col-resize after:absolute after:inset-y-0 after:left-[3px] after:w-0.5 after:bg-transparent after:transition-colors hover:after:bg-brand-edge sm:block"
         />
         <header className="flex h-top-bar flex-none items-center gap-1 border-b border-border pr-2 pl-3">
-          <NeoMark className="mr-1" live={!!neo.busy && !neo.paused} />
+          <NeoMark className="mr-1" state={markState} />
           <div className="flex min-w-0 flex-1 items-center">
             <ChatTitle compact />
           </div>
@@ -231,6 +233,7 @@ export function NeoPanel() {
             <Thread variant="panel" onPrompt={(t) => box.send(t)} />
           ) : (
             <div className="min-h-0 flex-1 overflow-y-auto px-5 py-6">
+              <NeoMark className="mb-3 size-24" />
               <p className="text-heading-medium text-foreground">
                 What should Neo do?
               </p>

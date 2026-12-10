@@ -45,6 +45,7 @@ function make(name: string, d: string | string[]): IconComponent {
 }
 
 export const PlusIcon = make("plus", "M5 12H19M12 5V19")
+export const MinusIcon = make("minus", "M5 12H19")
 export const XIcon = make("x", "M18 6L6 18M6 6L18 18")
 export const CheckIcon = make("check", "M20 6L9 17L4 12")
 /** Lucide check-check; the library has none. */

@@ -1,0 +1,876 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PO & GRN Checklist</title>
+<style>
+:root {
+  --bg: #f7f8fa;
+  --surface: #ffffff;
+  --ink: #1a1f2e;
+  --ink-2: #4b5468;
+  --ink-3: #7a8296;
+  --line: #e3e6ec;
+  --line-2: #eef0f4;
+  --brand: #3654b5;
+  --brand-subtle: #f1f5ff;
+  --brand-line: #bfd2ff;
+  --green: #1f7a4a;  --green-bg: #e8f5ee;
+  --amber: #8a5a00;  --amber-bg: #fdf3dc;
+  --red: #b42318;    --red-bg: #fdecea;
+  --grey: #4b5468;   --grey-bg: #eef0f4;
+  --violet: #5b3fa8; --violet-bg: #f1edfb;
+  --focus: 0 0 0 3px #bfd2ff;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f1218; --surface: #171b23; --ink: #e8ebf2; --ink-2: #b4bbc9; --ink-3: #8790a3;
+    --line: #2a303c; --line-2: #222833; --brand: #8fa8ff; --brand-subtle: #1b2340; --brand-line: #34427a;
+    --green: #6fd19c; --green-bg: #15301f; --amber: #f0c060; --amber-bg: #33280f;
+    --red: #ff8a80; --red-bg: #3a1714; --grey: #b4bbc9; --grey-bg: #252b36;
+    --violet: #b9a5f5; --violet-bg: #2a2140; --focus: 0 0 0 3px #34427a;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f1218; --surface: #171b23; --ink: #e8ebf2; --ink-2: #b4bbc9; --ink-3: #8790a3;
+  --line: #2a303c; --line-2: #222833; --brand: #8fa8ff; --brand-subtle: #1b2340; --brand-line: #34427a;
+  --green: #6fd19c; --green-bg: #15301f; --amber: #f0c060; --amber-bg: #33280f;
+  --red: #ff8a80; --red-bg: #3a1714; --grey: #b4bbc9; --grey-bg: #252b36;
+  --violet: #b9a5f5; --violet-bg: #2a2140; --focus: 0 0 0 3px #34427a;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink);
+  font: 14px/1.5 "Open Sans", -apple-system, "Segoe UI", system-ui, sans-serif;
+}
+a { color: var(--brand); }
+code, .mono { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 12.5px; }
+button, input, select, textarea { font: inherit; color: inherit; }
+:focus-visible { outline: none; box-shadow: var(--focus); border-radius: 4px; }
+
+.wrap { max-width: 1180px; margin: 0 auto; padding: 32px 24px 80px; }
+header.top { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-end; justify-content: space-between; margin-bottom: 24px; }
+h1 { font-size: 24px; line-height: 1.25; margin: 0 0 4px; font-weight: 650; letter-spacing: -0.01em; }
+.sub { color: var(--ink-2); margin: 0; max-width: 680px; }
+.meta { color: var(--ink-3); font-size: 12.5px; margin-top: 6px; }
+.actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.btn {
+  height: 36px; padding: 0 14px; border-radius: 6px; border: 1px solid var(--line);
+  background: var(--surface); cursor: pointer; font-weight: 600; font-size: 13px;
+}
+.btn:hover { border-color: var(--ink-3); }
+.btn.primary { background: var(--brand); border-color: var(--brand); color: #fff; }
+:root[data-theme="dark"] .btn.primary { color: #0f1218; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .btn.primary { color: #0f1218; } }
+
+/* Summary */
+.summary { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; margin-bottom: 16px; }
+.stat { background: var(--surface); padding: 14px 16px; }
+.stat .k { color: var(--ink-2); font-size: 12.5px; }
+.stat .v { font-size: 22px; font-weight: 650; line-height: 1.3; font-variant-numeric: tabular-nums; }
+.stat .v small { font-size: 13px; color: var(--ink-3); font-weight: 500; }
+.bar { height: 6px; border-radius: 99px; background: var(--line-2); overflow: hidden; display: flex; margin-top: 8px; }
+.bar i { display: block; height: 100%; }
+
+/* Notes panel */
+details.notes { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; margin-bottom: 16px; }
+details.notes > summary { cursor: pointer; padding: 12px 16px; font-weight: 600; list-style: none; display: flex; justify-content: space-between; }
+details.notes > summary::-webkit-details-marker { display: none; }
+details.notes > summary::after { content: "Show"; color: var(--brand); font-weight: 600; font-size: 13px; }
+details.notes[open] > summary::after { content: "Hide"; }
+.notes-body { padding: 0 16px 16px; display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+.notes-body h3 { font-size: 13px; margin: 8px 0 6px; }
+.notes-body ul { margin: 0; padding-left: 18px; color: var(--ink-2); }
+.notes-body li { margin: 3px 0; }
+.legend { display: grid; gap: 6px; }
+.legend div { display: flex; gap: 10px; align-items: baseline; color: var(--ink-2); }
+.legend .pill { flex: none; min-width: 92px; text-align: center; }
+table.seed { width: 100%; border-collapse: collapse; font-size: 13px; }
+table.seed td, table.seed th { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line-2); vertical-align: top; }
+table.seed th { color: var(--ink-3); font-weight: 600; font-size: 12px; }
+
+/* Toolbar */
+.toolbar {
+  position: sticky; top: 0; z-index: 5; background: var(--bg);
+  display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 0; margin-bottom: 8px;
+  border-bottom: 1px solid var(--line);
+}
+.toolbar input[type="search"], .toolbar select {
+  height: 36px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); padding: 0 10px;
+}
+.toolbar input[type="search"] { flex: 1 1 240px; min-width: 0; }
+.toolbar .count { margin-left: auto; color: var(--ink-3); font-size: 12.5px; }
+
+/* Sections */
+section.group { margin-top: 28px; }
+.group-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; }
+.group-head h2 { font-size: 16px; margin: 0; font-weight: 650; }
+.group-head .route { color: var(--ink-3); }
+.group-head .gstat { margin-left: auto; color: var(--ink-3); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.group-desc { color: var(--ink-2); margin: -2px 0 10px; font-size: 13px; max-width: 820px; }
+
+.list { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
+.item { display: grid; grid-template-columns: 72px minmax(0, 1fr) 128px 132px; gap: 16px; padding: 14px 16px; border-top: 1px solid var(--line-2); align-items: start; }
+.item:first-child { border-top: 0; }
+.item .id { color: var(--ink-3); padding-top: 1px; }
+.item .t { font-weight: 600; }
+.item .body { color: var(--ink-2); font-size: 13px; margin-top: 4px; }
+.item .body b { color: var(--ink); font-weight: 600; }
+.item .body ol { margin: 4px 0 0; padding-left: 18px; }
+.item .tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.tag { font-size: 12px; color: var(--ink-2); background: var(--grey-bg); border-radius: 4px; padding: 1px 6px; }
+.tag.seed { background: var(--brand-subtle); color: var(--brand); }
+.gap { margin-top: 8px; font-size: 13px; color: var(--amber); }
+.gap.bug { color: var(--red); }
+.toggle-more { background: none; border: 0; color: var(--brand); padding: 0; cursor: pointer; font-size: 13px; font-weight: 600; margin-top: 6px; }
+.more { display: none; }
+.item.open .more { display: block; }
+
+.pill { display: inline-block; font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 4px; white-space: nowrap; }
+.s-built   { color: var(--green); background: var(--green-bg); }
+.s-partial { color: var(--amber); background: var(--amber-bg); }
+.s-pending { color: var(--red);   background: var(--red-bg); }
+.s-later   { color: var(--violet); background: var(--violet-bg); }
+.s-bug     { color: var(--red); background: var(--red-bg); }
+
+.result select {
+  width: 100%; height: 32px; border-radius: 6px; border: 1px solid var(--line); background: var(--surface); padding: 0 8px; font-size: 13px; font-weight: 600;
+}
+.result select:disabled { opacity: .45; cursor: not-allowed; }
+.result select.r-pass { color: var(--green); border-color: var(--green); background: var(--green-bg); }
+.result select.r-fail { color: var(--red); border-color: var(--red); background: var(--red-bg); }
+.result select.r-blocked { color: var(--amber); border-color: var(--amber); background: var(--amber-bg); }
+.result textarea {
+  width: 100%; margin-top: 6px; min-height: 32px; border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; font-size: 12.5px; resize: vertical; background: var(--surface);
+}
+.empty { padding: 40px 16px; text-align: center; color: var(--ink-3); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; margin-top: 16px; }
+
+@media (max-width: 860px) {
+  .summary { grid-template-columns: 1fr 1fr; }
+  .notes-body { grid-template-columns: 1fr; }
+  .item { grid-template-columns: minmax(0, 1fr) 120px; }
+  .item .id { grid-column: 1 / -1; }
+  .item .result { grid-column: 1 / -1; }
+}
+@media (max-width: 520px) {
+  .wrap { padding: 20px 16px 60px; }
+  .item { grid-template-columns: 1fr; }
+}
+@media print {
+  body { background: #fff; font-size: 11px; }
+  .toolbar, .actions, .toggle-more { display: none !important; }
+  .more { display: block !important; }
+  details.notes { break-inside: avoid; }
+  details.notes:not([open]) > *:not(summary) { display: block; }
+  .item { break-inside: avoid; grid-template-columns: 60px 1fr 100px 110px; }
+  .result select { appearance: none; border: 0; padding: 0; background: none !important; }
+  .result textarea { border: 0; padding: 0; min-height: 0; }
+  section.group { break-before: auto; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div>
+      <h1>PO & GRN checklist</h1>
+      <p class="sub">Every flow in the Purchase Orders and Receipt Notes modules, plus how bills link to them. For each one it says whether it's built in the prototype, then gives the test steps and what should happen. Scope comes from the Procure-to-Pay PRD (17 Nov 2026).</p>
+      <div class="meta">Prototype: <a href="http://localhost:3011/purchase-orders">localhost:3011</a> · branch <code>neo-p2p</code> · checked against the code on 26 Nov 2026</div>
+    </div>
+    <div class="actions">
+      <button class="btn" id="theme" type="button">Dark mode</button>
+      <button class="btn" id="print" type="button">Print / PDF</button>
+      <button class="btn" id="reset" type="button">Clear results</button>
+      <button class="btn primary" id="export" type="button">Export CSV</button>
+    </div>
+  </header>
+
+  <div class="summary" id="summary"></div>
+
+  <details class="notes">
+    <summary>Before you test: setup, demo data and what the labels mean</summary>
+    <div class="notes-body">
+      <div>
+        <h3>Setup</h3>
+        <ul>
+          <li><b>Data lives in memory.</b> A full page reload puts everything back to the demo data. Moving between screens inside the app keeps your changes.</li>
+          <li><b>Today is fixed at 20 Nov 2026, 11:30.</b> "Late" and date checks use that date.</li>
+          <li><b>Switching role:</b> click the avatar (top right) → Role (prototype). Choose from Admin, Purchase Manager, Purchaser, Store, Accountant or Viewer. You start as Admin.</li>
+          <li><b>Tally sync is simulated.</b> It takes about 2 seconds. It always fails for Linde India, so use that vendor to test a failed sync.</li>
+          <li>Where to find the modules: sidebar → Payables → Purchases, Purchase Orders, Receipt Notes.</li>
+          <li>Your results and notes are saved in this browser only. Use <b>Export CSV</b> to share them.</li>
+        </ul>
+        <h3>Labels</h3>
+        <div class="legend">
+          <div><span class="pill s-built">Built</span> Works in the prototype. Test it.</div>
+          <div><span class="pill s-partial">Partly built</span> The main path works; the note says what's missing.</div>
+          <div><span class="pill s-pending">Not built</span> In Phase 1 scope but not in the prototype yet. Nothing to test.</div>
+          <div><span class="pill s-later">Later phase</span> PRD Phase 1.5, 2 or 3. Here so we can track it.</div>
+          <div><span class="pill s-bug">Known issue</span> Found while reviewing the code. Check it, then confirm or close.</div>
+        </div>
+      </div>
+      <div>
+        <h3>Demo data</h3>
+        <table class="seed">
+          <tr><th>Record</th><th>What it shows</th></tr>
+          <tr><td class="mono">PO/26-27/0046</td><td>TCPL Packaging. A draft you can edit, raise or delete.</td></tr>
+          <tr><td class="mono">PO/26-27/0044</td><td>Ashapura Perfoclay. Awaiting goods, nothing received. Can be cancelled. Bill PUR/0426 quotes it.</td></tr>
+          <tr><td class="mono">PO/26-27/0043</td><td>Time Technoplast. 40% received through GRN/0212, nothing billed. Use it for close short and the edit rules.</td></tr>
+          <tr><td class="mono">PO/26-27/0041</td><td>Gokul Agro. Done: fully received (GRN/0207) and fully billed (PUR/0418).</td></tr>
+          <tr><td class="mono">GRN/26-27/0212</td><td>Against PO 0043, 6,000 nos. Awaiting bill.</td></tr>
+          <tr><td class="mono">GRN/26-27/0207</td><td>Against PO 0041. Billed.</td></tr>
+          <tr><td class="mono">PUR/26-27/0421</td><td>In review. Matches PO 0043 and GRN 0212, with an amber rate difference (1.5%).</td></tr>
+          <tr><td class="mono">PUR/26-27/0426</td><td>In review. Quotes "po/26-27/0044" in lower case. Red: 2,000 kg more than ordered, and there's no receipt note.</td></tr>
+          <tr><td class="mono">PUR/26-27/0423</td><td>In review. TCPL. Shows as Unordered until PO 0046 is raised, then 0046 is suggested.</td></tr>
+          <tr><td class="mono">PUR/26-27/0418</td><td>Approved. Linked to PO 0041 and GRN 0207, no differences.</td></tr>
+        </table>
+        <h3>Not in the demo data (set these up yourself)</h3>
+        <ul>
+          <li>Late PO: raise one with a delivery date before 20 Nov.</li>
+          <li>On hold, closed short and cancelled POs: use the More menu on a PO.</li>
+          <li>Failed sync: raise a PO for Linde India, then sync it.</li>
+          <li>Partly billed or returned GRN, multi-PO GRN, over-receipt: see the steps in each section.</li>
+        </ul>
+      </div>
+    </div>
+  </details>
+
+  <div class="toolbar" role="search">
+    <input type="search" id="q" placeholder="Search flows, messages, record numbers…" aria-label="Search the checklist">
+    <select id="fStatus" aria-label="Filter by build status">
+      <option value="">All build statuses</option>
+      <option value="built">Built</option>
+      <option value="partial">Partly built</option>
+      <option value="pending">Not built</option>
+      <option value="later">Later phase</option>
+      <option value="bug">Known issue</option>
+    </select>
+    <select id="fResult" aria-label="Filter by test result">
+      <option value="">All results</option>
+      <option value="untested">Not run</option>
+      <option value="pass">Pass</option>
+      <option value="fail">Fail</option>
+      <option value="blocked">Blocked</option>
+    </select>
+    <select id="fGroup" aria-label="Jump to section"><option value="">All sections</option></select>
+    <button class="btn" id="fold" type="button">Collapse all</button>
+    <span class="count" id="count"></span>
+  </div>
+
+  <main id="groups"></main>
+</div>
+
+<script>
+/* status: built | partial | pending | later | bug
+   Each item: t = title, s = status, steps = array, exp = expected, gap = note on what's missing,
+   seed = records to use, role = who */
+const DATA = [
+{ key: "POL", title: "Purchase order list", route: "/purchase-orders",
+  desc: "The list, its tabs, search, filters, sorting, columns, selection and opening a record.",
+  items: [
+  { t: "Tabs and counts", s: "built",
+    steps: ["Open Purchase Orders.", "Go through All orders, Drafts, Awaiting goods, Awaiting bill, Done and Closed."],
+    exp: "Each tab's count matches the rows it shows. Awaiting goods includes On hold orders. Closed includes both closed-short and cancelled orders. The tab is saved in the URL (?tab=), and switching tabs clears the selection and closes the panel." },
+  { t: "Search", s: "built",
+    steps: ["Press / to focus search.", "Search a PO no. (0043), a vendor name (Gokul) and a quote ref (APL/QTN/1187).", "Press Esc."],
+    exp: "Each search finds the matching order. Esc clears the box." },
+  { t: "Vendor and Amount filters", s: "built",
+    steps: ["Use the Vendor and Amount chips in the toolbar.", "Use the funnels on the PO no., Vendor, Delivery by, Amount, Status, Received, Billed and Sync status columns.", "Click Reset filters."],
+    exp: "Rows narrow to match. Drafts and cancelled orders drop out when a Received, Billed or Sync filter is on. Reset filters brings every row back." },
+  { t: "Sort columns", s: "built",
+    steps: ["Click a column header three times."],
+    exp: "First click sorts (text and status A→Z; dates, amounts and progress highest first). Second click reverses it. Third click goes back to the default: latest PO no. first." },
+  { t: "Resize columns", s: "built",
+    steps: ["Drag a column edge.", "Focus the edge and use the arrow keys.", "Double-click the edge."],
+    exp: "The tooltip shows the width. Arrow keys nudge it. Double-click resets it. Widths stay for the browser session." },
+  { t: "Columns menu (show, hide, reorder)", s: "pending",
+    gap: "The Purchases list has a Columns menu; Purchase Orders doesn't yet. This is in the Figma table standard." },
+  { t: "Pagination", s: "built",
+    steps: ["Change the page size to 10, 20, 50 or 100."],
+    exp: "The default is 20 rows a page. The pager updates." },
+  { t: "Select rows and bulk actions", s: "built",
+    steps: ["Select a draft with the checkbox, then select an open order too.", "Then select drafts only."],
+    exp: "The bar reads \"{n} selected\". Sync to Tally appears when a non-draft row is selected and your role can sync. The delete icon appears only when every selected row is a draft and your role can edit POs. Clear selection empties it." },
+  { t: "Row action menu", s: "built",
+    steps: ["Open the … menu on a draft, an open order, an on-hold order and a done order."],
+    exp: "Draft: Edit draft, Duplicate, Delete (or View draft if you can't edit). Others: View order, Record receipt, Edit, Duplicate, Sync to Tally, Put on hold / Take off hold, Close short, Cancel order. Each appears only when the order's state and your role allow it." },
+  { t: "Open an order in the side panel", s: "built",
+    steps: ["Click an open order's row.", "Click the draft PO 0046."],
+    exp: "An open order opens in the docked panel and the URL gets ?id=. A draft opens its full-page form instead." },
+  { t: "Keyboard shortcuts", s: "built",
+    steps: ["Press N on the list.", "Press N while typing in search, or while a menu is open."],
+    exp: "N opens a new PO (only for roles that can create one). It does nothing while you're typing or a dialog or menu is open." },
+  { t: "Link to a missing order", s: "built",
+    steps: ["Go to /purchase-orders?id=nothing"],
+    exp: "Toast: \"That order isn't in Purchase Orders any more\" with \"It may have been a draft that was deleted.\"" },
+  { t: "Empty states", s: "built",
+    steps: ["Search for something that doesn't exist.", "Open a tab that has no orders, such as Closed on fresh data."],
+    exp: "With filters: \"No orders match\" + Reset filters. With an empty tab: that tab's own message, e.g. \"No closed orders\". Create purchase order shows only on All and Drafts, for roles that can create one." },
+  { t: "Export to Excel", s: "later", gap: "The PRD lists export with the Phase 1.5 linkage dashboard." },
+]},
+
+{ key: "POC", title: "Create a purchase order", route: "/purchase-orders/new",
+  desc: "Raising a new PO by hand. Upload is listed separately below.",
+  items: [
+  { t: "Open the new PO form", s: "built",
+    steps: ["Click + Create purchase order."],
+    exp: "Title \"New Purchase Order\". PO No is the next number in the series (PO/26-27/0047 on fresh data). PO Date is today, and Terms and Conditions are filled in." },
+  { t: "Fill Order Details", s: "built",
+    steps: ["Fill GST Registration, PO No, PO Date, Delivery By, Deliver To, Payment Terms and Vendor Quote Ref."],
+    exp: "Deliver To lists the three godowns. Payment Terms runs from Advance through Net 90. Picking a GST registration also sets Destination of Supply." },
+  { t: "Pick or create a vendor", s: "built",
+    steps: ["Pick a vendor.", "Use Create vendor from the vendor field."],
+    exp: "Picking a vendor fills Vendor Address, GST Treatment, GSTIN and Source of Supply. A vendor created inline is picked straight away." },
+  { t: "Item lines", s: "built",
+    steps: ["Add lines with + Add Line Item.", "Try Duplicate row, Clear row and Delete row.", "Select several lines and delete them.", "Create an item inline."],
+    exp: "Amount = quantity × rate − discount. The Order Value card adds items and other charges, and notes that GST is added on the vendor's bill." },
+  { t: "Other charges, notes and terms", s: "built",
+    steps: ["Add a freight ledger under Other Charges.", "Fill Notes to Vendor and Terms and Conditions."],
+    exp: "Other charges are added into the Order Value." },
+  { t: "Required fields", s: "built",
+    steps: ["Click Raise order on an empty form."],
+    exp: "Every error shows at once: \"Select the GST registration\", \"Enter the PO number\", \"Select the expected delivery date\", \"Select the payment terms\", \"Select where to deliver\", \"Select the vendor\", \"Add a line item\" and so on. A toast says \"{n} fields need attention\"." },
+  { t: "Date and GSTIN checks", s: "built",
+    steps: ["Set Delivery By earlier than PO Date.", "Enter a GSTIN that isn't 15 characters."],
+    exp: "\"Delivery can't be before the PO date\". \"A GSTIN is 15 characters, e.g. 29AAACB2914P1ZF\"." },
+  { t: "Raise order", s: "built",
+    steps: ["Fill the form and click Raise order (or press Ctrl/Cmd+Enter)."],
+    exp: "Toast \"{PO} raised\" with \"Send it to the vendor, then sync it to Tally.\" The panel opens on the new order with status Awaiting goods. Activity shows \"Raised\"." },
+  { t: "Discard a new order", s: "built",
+    steps: ["Enter something, then click Delete."],
+    exp: "\"Discard this order?\" with Keep editing / Delete. Delete goes back to the list and keeps nothing." },
+  { t: "PO number must be unique", s: "pending",
+    gap: "The PRD says unique per company and case-insensitive. Today you can type an existing PO No and it saves." },
+  { t: "Header fields from the PRD", s: "partial",
+    gap: "There's no separate bill-to / ship-to address (Deliver To is a godown), no per-line due date and no attachment on a PO." },
+  { t: "Free-text lines vs items from the master", s: "partial",
+    gap: "Lines need an item from the master. PRD open question #3 asks whether to allow free text." },
+  { t: "Upload a PO (PDF, image, CSV, Excel, WhatsApp)", s: "pending",
+    gap: "Not started. It would reuse the purchase upload → extraction → review pipeline." },
+]},
+
+{ key: "POD", title: "Drafts and duplicates", route: "/purchase-orders/[id], ?from=",
+  items: [
+  { t: "Save as draft", s: "built",
+    steps: ["Start a new PO, pick only a vendor, and click Save as draft.", "Try saving a draft with no vendor."],
+    exp: "Toast \"{PO} saved as a draft\". It lands on the Drafts tab and blank lines are dropped. With no vendor: \"Pick the vendor to save a draft\"." },
+  { t: "Edit a draft", s: "built", seed: "PO/26-27/0046",
+    steps: ["Open PO 0046, change the quantity and click Save as draft."],
+    exp: "Title \"Draft Purchase Order\". Toast \"{PO} saved\". Activity \"Draft updated\"." },
+  { t: "Raise a draft", s: "built", seed: "PO/26-27/0046",
+    steps: ["Open PO 0046 and click Raise order."],
+    exp: "Status becomes Awaiting goods and the order moves out of Drafts." },
+  { t: "Delete a draft", s: "built", seed: "PO/26-27/0046",
+    steps: ["Delete it from its page, from the row menu, or from bulk select."],
+    exp: "\"Delete draft {PO}?\" with Keep / Delete. Toast \"Deleted {PO}\"." },
+  { t: "Duplicate an order", s: "built", seed: "PO/26-27/0041",
+    steps: ["Row menu or panel More → Duplicate."],
+    exp: "Opens a new PO with the same vendor and lines, a new PO No, today's date and an empty Delivery By." },
+]},
+
+{ key: "POV", title: "View and edit an order", route: "Docked record panel",
+  items: [
+  { t: "Panel layout", s: "built", seed: "PO/26-27/0043",
+    steps: ["Open PO 0043."],
+    exp: "The header shows the PO no., status and Order Value (before GST). Below the form: Received and Billed with progress bars and a lines table, then Receipt Notes and Bills, then Activity." },
+  { t: "Step through orders", s: "built",
+    steps: ["Use Previous / Next in the toolbar, or the ↑ / ↓ keys."],
+    exp: "Moves through the list in its current order and filter." },
+  { t: "Resize and expand the panel", s: "built",
+    steps: ["Drag the panel's left edge.", "Focus the edge and use the arrow keys.", "Double-click the edge.", "Click Expand to full width, then Show the table."],
+    exp: "The panel can't go below 480 px and the list keeps at least 440 px. The width is remembered after a reload. Expand fills the page." },
+  { t: "Close with Esc", s: "built",
+    steps: ["Press Esc while editing, then press it again."],
+    exp: "The first Esc leaves edit mode. The second closes the panel." },
+  { t: "Lines table: Ordered, Received, Billed, Pending", s: "built", seed: "PO/26-27/0043",
+    exp: "Pending = ordered − the larger of received and billed. On a closed-short order the column is called Pre-closed. Over-receipt shows an amber \"{n} over\" under Received." },
+  { t: "Linked receipt notes and bills", s: "built", seed: "PO/26-27/0041",
+    exp: "Each row reads \"Receipt note · {status}\" or \"Bill\", with challan, godown and rejected-quantity details. Receipt notes open their record. Bills open only once approved." },
+  { t: "Edit an open order", s: "built",
+    steps: ["Click the pencil (Edit order), change the delivery date and save."],
+    exp: "Toast \"{PO} saved\" (adds \"Sync it to Tally to update the order there.\" if it was synced). Sync status goes back to Not synced, the revision goes up, and Activity shows \"Order changed\"." },
+  { t: "Edit rules once goods or bills exist", s: "built", seed: "PO/26-27/0043",
+    steps: ["Edit PO 0043.", "Try to remove the jerry-can line.", "Change its item.", "Cut its quantity below 6,000."],
+    exp: "A banner warns \"Goods have already come in against this order\". Remove: toast \"… has receipt notes or bills against it, so it can't be removed.\" Item: \"Keep {Item}: goods have come in against this line\". Quantity: \"At least 6,000 nos: that much was received or billed\"." },
+  { t: "Late order banner", s: "built",
+    steps: ["Raise a PO with Delivery By before 20 Nov, then open it."],
+    exp: "The Delivery by date shows in red, with a tooltip saying how many days late. The banner reads \"Delivery was due on …\"." },
+  { t: "Revision history", s: "pending",
+    gap: "The revision number is stored on the order but isn't shown on a PO, and there's no list of past versions." },
+  { t: "Send, email or print the PO", s: "pending",
+    gap: "The raise toast says \"Send it to the vendor\", but there's no send, email, print or PDF action yet." },
+]},
+
+{ key: "POA", title: "Hold, close short and cancel", route: "More menu",
+  items: [
+  { t: "Put on hold", s: "built", seed: "PO/26-27/0044",
+    steps: ["More → Put on hold. Add a reason (optional)."],
+    exp: "\"Put {PO} on hold?\" Toast \"{PO} is on hold\". Status On hold, with a banner. Record receipt disappears. It stays on the Awaiting goods tab." },
+  { t: "Take off hold", s: "built",
+    steps: ["More → Take off hold on the held order."],
+    exp: "Toast \"{PO} is open again\". Activity shows \"Taken off hold\"." },
+  { t: "Bills can still link while on hold", s: "built",
+    steps: ["Put PO 0044 on hold, then open bill PUR/0426."],
+    exp: "The bill still matches PO 0044 by its PO no." },
+  { t: "Close short (reason required)", s: "built", seed: "PO/26-27/0043",
+    steps: ["More → Close short.", "Submit with no reason.", "Then add a reason."],
+    exp: "The dialog lists what won't come. With no reason: \"Say why it's closed short\". After closing: status Closed with a \"Closed short\" banner, and Pending is renamed Pre-closed. If the order was synced, sync goes back to Not synced." },
+  { t: "Close short only once something is linked", s: "built", seed: "PO/26-27/0044",
+    exp: "PO 0044 has nothing received or billed, so it offers Cancel order instead of Close short." },
+  { t: "Cancel order (reason required)", s: "built", seed: "PO/26-27/0044",
+    steps: ["More → Cancel order. Submit with no reason, then with a reason."],
+    exp: "With no reason: \"Say why it's cancelled\". After cancelling: status Closed with a \"Cancelled\" banner. If it was synced, the toast adds \"Sync it to Tally again to cancel it there too.\"" },
+  { t: "Cancel not offered once goods or bills exist", s: "built", seed: "PO/26-27/0043",
+    exp: "PO 0043 shows Close short, not Cancel order." },
+  { t: "Partial and full short-close reach Tally as a pre-close", s: "partial",
+    gap: "The prototype resets the sync status and the sync is simulated. The real XML pre-close is a PRD test case for engineering." },
+]},
+
+{ key: "POS", title: "Order statuses and progress", route: "Status column, Received / Billed cells",
+  items: [
+  { t: "Draft", s: "built", seed: "PO/26-27/0046", exp: "Grey chip. Received and Billed show \"—\" with \"Nothing to track until the order is open\"." },
+  { t: "Awaiting goods", s: "built", seed: "PO/26-27/0044, 0043", exp: "Blue chip, shown while any line still has goods to arrive, whether or not it's billed." },
+  { t: "Awaiting bill", s: "built",
+    steps: ["Receive the rest of PO 0043 (9,000 nos)."],
+    exp: "Amber chip once every line is received but not every line is billed." },
+  { t: "Done", s: "built", seed: "PO/26-27/0041", exp: "Green chip. 100% received and 100% billed." },
+  { t: "On hold / Closed", s: "built", exp: "Grey chips. Closed covers short-closed and cancelled orders; the banner says which." },
+  { t: "Progress percentages", s: "built", seed: "PO/26-27/0043",
+    exp: "Received and billed are measured by value. A partly received order never shows 0% or 100%. The tooltip reads \"N% received by value\"." },
+]},
+
+{ key: "GRP", title: "Record a receipt from a PO", route: "/purchase-orders/[id]/receive",
+  desc: "\"Receive\" from a PO pulls in its pending lines.",
+  items: [
+  { t: "Open Record receipt", s: "built", seed: "PO/26-27/0043",
+    steps: ["Click Record receipt in the panel or the row menu."],
+    exp: "Title \"Record Receipt\" with \"{PO} · {Vendor}\". Receipt No is the next in the series (GRN/26-27/0213). Receipt Date is today. Received At comes from the PO's Deliver To." },
+  { t: "Lines come pre-filled", s: "built", seed: "PO/26-27/0043",
+    exp: "Accepted is pre-filled with what's still to arrive (9,000 nos). The item shows \"6,000 received so far\". Received = accepted + rejected." },
+  { t: "Challan, date and vehicle", s: "built",
+    steps: ["Fill Delivery Challan No, Challan Date and Vehicle No."],
+    exp: "They're saved on the receipt note and shown in its panel." },
+  { t: "Reject some quantity", s: "built",
+    steps: ["Enter a Rejected quantity without a reason, then add a reason."],
+    exp: "The reason field appears once Rejected is above 0. With no reason: \"Say why it was rejected\". Rejected goods don't count toward the order's Received." },
+  { t: "Over-receipt: amber", s: "built", seed: "PO/26-27/0043",
+    steps: ["Set Accepted to 9,400 (4.4% over)."],
+    exp: "\"400 nos more than ordered\" plus an amber alert, \"More than was ordered\". You can still save." },
+  { t: "Over-receipt: red", s: "built", seed: "PO/26-27/0043",
+    steps: ["Set Accepted to 10,500 (10% over)."],
+    exp: "A red alert, \"Well over what was ordered\". You can still save. Afterwards the PO shows \"{n} over\"." },
+  { t: "Checks before saving", s: "built",
+    steps: ["Clear every line.", "Set a future receipt date.", "Date the challan after the receipt.", "Clear the receipt no. and the godown."],
+    exp: "\"Enter what came in on at least one line\", \"Goods can't be received in the future\", \"The challan can't be dated after the receipt\", \"Enter the receipt no.\", \"Select the godown\"." },
+  { t: "Save the receipt", s: "built", seed: "PO/26-27/0043",
+    steps: ["Click Save receipt."],
+    exp: "Toast \"{GRN} recorded\". Back on the PO, Received has gone up and the new receipt note is listed. PO Activity shows \"Goods received on {GRN}\". The receipt note starts as Not synced." },
+  { t: "Only rejected goods", s: "built",
+    steps: ["Set Accepted to 0 and Rejected to 100, with a reason."],
+    exp: "Toast \"Only rejected goods were recorded…\". The receipt note's status is Returned." },
+  { t: "Blocked: order on hold or fully received", s: "built",
+    steps: ["Open the receive URL for an on-hold order, and for PO 0041."],
+    exp: "\"This order is on hold. Take it off hold to receive against it.\" / \"There's nothing left to receive on this order.\"" },
+  { t: "One PO, many receipt notes", s: "built", seed: "PO/26-27/0043",
+    steps: ["Record two receipts against PO 0043."],
+    exp: "Both are listed on the PO and Received adds them up." },
+  { t: "Receipt number must be unique", s: "pending",
+    gap: "Receipt No can be edited and isn't checked. A repeated number clashes with the existing receipt note." },
+]},
+
+{ key: "GRM", title: "Record a receipt by hand (one or several POs)", route: "/receipt-notes/new",
+  items: [
+  { t: "Pick a vendor", s: "built",
+    steps: ["Receipt Notes → + Record receipt.", "Open the Vendor list."],
+    exp: "Lists only vendors with something left to receive, e.g. \"Time Technoplast · 1 open order\". Save receipt stays disabled until a vendor is picked." },
+  { t: "Lines from every open PO", s: "built",
+    steps: ["Pick a vendor with two open POs. Raise a second PO for Time Technoplast first."],
+    exp: "Shows every line still to arrive, oldest PO first, with a PO no. column. Lines start empty." },
+  { t: "One receipt across two POs", s: "built",
+    steps: ["Enter quantities on lines from both POs and save."],
+    exp: "The receipt note lists both PO nos. Both POs show it under Receipt Notes and Bills, and their Received goes up." },
+  { t: "Change vendor", s: "built", exp: "Changing the vendor clears the lines you'd entered." },
+  { t: "Upload a challan or GRN document", s: "pending",
+    gap: "The code notes \"Uploading a challan comes next\". Nothing is built." },
+]},
+
+{ key: "GRL", title: "Receipt notes list", route: "/receipt-notes",
+  items: [
+  { t: "Tabs", s: "built",
+    exp: "All receipt notes, Awaiting bill (includes Partly billed) and Billed. Returned receipt notes appear only under All." },
+  { t: "Statuses", s: "built",
+    exp: "Awaiting bill (amber), Partly billed (blue), Billed (green), Returned (grey: nothing accepted). GRN 0212 = Awaiting bill and GRN 0207 = Billed." },
+  { t: "Search", s: "built",
+    steps: ["Search by receipt no., vendor, PO no. and challan no."], exp: "Each one finds the receipt note." },
+  { t: "Filters", s: "partial",
+    gap: "Vendor and Sync status filters only. There's no Status, Date or PO filter." },
+  { t: "Sort, resize and paging", s: "built", exp: "Works the same as the PO list." },
+  { t: "Columns menu", s: "pending", gap: "Same gap as the PO list." },
+  { t: "Bulk sync", s: "built",
+    steps: ["Select receipt notes → Sync to Tally (as a role that can sync)."],
+    exp: "Toast \"{n} receipt notes synced to Tally\" with \"Posted as Receipt Notes against their orders.\"" },
+  { t: "Empty states", s: "built",
+    exp: "\"No receipt notes match\", or the tab's own message, with an \"Orders waiting for goods\" button." },
+]},
+
+{ key: "GRV", title: "View a receipt note", route: "Docked record panel",
+  items: [
+  { t: "Panel layout", s: "built", seed: "GRN/26-27/0207",
+    exp: "Receipt Details shows vendor + GSTIN, date, received at, PO links, challan, vehicle, recorded by, revision and notes. Then Lines (received / accepted / rejected / billed), Bills, and Activity." },
+  { t: "Several POs on one receipt", s: "built", exp: "Lines get a PO no. column when the receipt covers more than one PO." },
+  { t: "Linked bills", s: "built", seed: "GRN/26-27/0207",
+    exp: "Lists PUR/0418 with its billed quantity. With no bill: \"No bill yet. The vendor's bill links here when it quotes the PO number.\"" },
+  { t: "Sync with rejected goods", s: "built",
+    steps: ["Record a receipt with rejected goods, then sync it."],
+    exp: "Toast \"Posted as a Receipt Note, with the rejected goods as Rejections Out.\" Activity records it." },
+  { t: "Edit or delete a receipt note", s: "pending",
+    gap: "Not offered on purpose: a receipt note can't be changed once it's recorded. The PRD lists \"Create / edit GRN\", so product needs to confirm this." },
+  { t: "Return goods / debit note", s: "pending",
+    gap: "Rejected quantity is only recorded on the receipt note. There's no separate return or debit note flow." },
+]},
+
+{ key: "BIL", title: "Linking bills to POs and receipt notes", route: "Purchase Order card on a bill",
+  desc: "The card under Bill Details on the review screen, on Create bill, and on an approved bill's panel.",
+  items: [
+  { t: "Exact match by PO no.", s: "built", seed: "PUR/26-27/0421",
+    exp: "\"PO/26-27/0043 · matched by the PO no. on the bill · against GRN/26-27/0212\". Chip: Linked to PO + GRN." },
+  { t: "Upper/lower case doesn't matter", s: "built", seed: "PUR/26-27/0426",
+    exp: "\"po/26-27/0044\" still matches PO/26-27/0044." },
+  { t: "Suggestions when there's no PO no.", s: "built", seed: "PUR/26-27/0423",
+    steps: ["Raise draft PO 0046 first, then open PUR/0423."],
+    exp: "\"Not linked yet · 1 open order to check\". The list shows the closest open POs (up to 3) with a Link button each, plus Not ordered." },
+  { t: "No open orders from the vendor", s: "built", seed: "PUR/26-27/0422",
+    exp: "\"No open orders from this vendor. It posts as an unordered purchase.\" Chip: Unordered." },
+  { t: "PO no. that doesn't exist for this vendor", s: "built",
+    steps: ["On a bill, type a PO no. from another vendor."],
+    exp: "\"No order {poNo} from this vendor.\"" },
+  { t: "Mark as not ordered", s: "built",
+    steps: ["Click Not ordered, then Link to an order."],
+    exp: "\"Not ordered. It posts as a normal purchase.\" Link to an order goes back to matching." },
+  { t: "Check table", s: "built", seed: "PUR/26-27/0421",
+    exp: "Columns: Item, Billed, Can Bill (\"received, unbilled\" or \"ordered, unbilled\"), Bill Rate, PO Rate, GST. Any differences are listed under each line." },
+  { t: "Approve with differences", s: "built", seed: "PUR/26-27/0421",
+    steps: ["Click Approve."],
+    exp: "\"This bill differs from PO/26-27/0043\" with Back to the bill / Approve anyway. Approve anyway shows the toast \"Linked to {PO}. Ready to sync to Tally.\"" },
+  { t: "Approving moves the PO's billed quantity", s: "built", seed: "PUR/26-27/0421",
+    steps: ["Approve PUR/0421, then open PO 0043 and GRN 0212."],
+    exp: "PO 0043 Billed goes up. GRN 0212 becomes Billed. Both show \"Billed on PUR/…\" in Activity." },
+  { t: "A partly billed receipt note", s: "built",
+    steps: ["Create a bill for Time Technoplast for 3,000 nos against PO 0043 and approve it."],
+    exp: "GRN 0212 becomes Partly billed (blue)." },
+  { t: "Bill linked to a PO with no receipt note (2-way)", s: "built", seed: "PUR/26-27/0426",
+    exp: "Can Bill reads \"ordered, unbilled\". The chip says Linked to PO, without GRN." },
+  { t: "Deleting a bill removes its links", s: "built",
+    steps: ["Delete an approved, linked bill from its panel."],
+    exp: "The PO's Billed goes back down." },
+  { t: "Create a bill from a PO or receipt note", s: "pending",
+    gap: "There's no Create bill button on a PO or receipt note. Bills are created from Purchases or by upload." },
+  { t: "Duplicate check on vendor + bill no.", s: "built", seed: "PUR/26-27/0428",
+    exp: "Held as a possible duplicate." },
+  { t: "Bill carries the GRN's tracking no. to Tally", s: "pending",
+    gap: "PRD: if a receipt note exists, the bill must carry its tracking no. so stock isn't counted twice in Tally. This needs engineering; it can't be seen in the prototype." },
+]},
+
+{ key: "VAR", title: "Difference flags", route: "Amber inside tolerance, red outside · never blocks",
+  desc: "Tolerance is set in code to rate ±2% and qty ±5% (PRD open question #4).",
+  items: [
+  { t: "Rate: amber", s: "built", seed: "PUR/26-27/0421",
+    exp: "\"Rate ₹0.70/nos above the PO (1.5%)\" in amber." },
+  { t: "Rate: red", s: "built",
+    steps: ["On PUR/0421, change the rate to 47.00 (4%)."], exp: "The same message in red." },
+  { t: "Billing more than received or ordered", s: "built", seed: "PUR/26-27/0426",
+    exp: "\"2,000 kg more than ordered and not yet billed\" in red (10%). With a receipt note it reads \"more than received and not yet billed\"." },
+  { t: "GST rate differs from the PO", s: "built",
+    steps: ["Set a different GST rate on a linked bill line."], exp: "\"GST {b}% on the bill, {p}% on the PO\". Always red." },
+  { t: "Item not on the PO", s: "built",
+    steps: ["Add a line to a linked bill with an item that isn't on the PO."], exp: "\"{Item} isn't on {PO}\". Red." },
+  { t: "Receiving more than ordered", s: "built", exp: "See \"Record a receipt from a PO\": amber up to 5% over, red beyond." },
+  { t: "Separate \"bill without receipt note\" flag", s: "partial",
+    gap: "There's no flag of its own. It shows only through the \"ordered, unbilled\" wording." },
+  { t: "Tolerance can be changed in settings", s: "later",
+    gap: "Fixed in code for now. Buying policy settings are Phase 2." },
+  { t: "Actions on a difference (amend PO, override, notify vendor)", s: "later", gap: "PRD Phase 2." },
+]},
+
+{ key: "RBA", title: "Roles and permissions", route: "Avatar → Role (prototype)",
+  desc: "Matches the PRD's permission table. Switch role and check what's shown and what's blocked.",
+  items: [
+  { t: "Admin and Purchase Manager", s: "built", exp: "Everything is available." },
+  { t: "Purchaser", s: "built",
+    exp: "Can create, edit, duplicate and delete draft POs. Can't hold, close short, cancel, sync or record receipts. Approve on a bill is disabled with the tooltip \"Purchaser can't approve bills\"." },
+  { t: "Store", s: "built",
+    exp: "Can record receipts (from a PO and by hand). Drafts open read-only as View draft. Can't sync, and can't edit POs." },
+  { t: "Accountant", s: "built",
+    exp: "Can sync POs and receipt notes, and approve bills. Can't edit POs or record receipts." },
+  { t: "Viewer", s: "built", exp: "Read only. The bill's Purchase Order card shows no buttons." },
+  { t: "Blocked pages", s: "built",
+    steps: ["As Store, open /purchase-orders/new. As Purchaser, open a receive URL."],
+    exp: "\"Your role can't raise purchase orders\" / \"… record goods receipts\" with a Go back button." },
+  { t: "Bill actions on the Purchases list", s: "partial",
+    gap: "Create bill, bulk Approve, and Edit and Delete on the bill panel aren't limited by role on the Purchases list yet." },
+]},
+
+{ key: "SYN", title: "Syncing to Tally", route: "Simulated in the prototype",
+  items: [
+  { t: "Sync a PO", s: "built", seed: "PO/26-27/0047 (new)",
+    steps: ["Raise a PO, then More → Sync to Tally."],
+    exp: "Toast \"{PO} synced to Tally\" with \"Posted as a Purchase Order. It doesn't touch your books.\" The sync status icon turns to Synced." },
+  { t: "Sync fails", s: "built",
+    steps: ["Raise a PO for Linde India and sync it."],
+    exp: "Toast \"{PO} didn't sync\". A \"Couldn't sync to Tally\" banner with the plain-language reason. The Sync status filter's Sync failed option finds it." },
+  { t: "Changes reset the sync status", s: "built",
+    exp: "Editing, cancelling or closing short a synced PO sets it back to Not synced." },
+  { t: "Bulk sync from the list", s: "built",
+    exp: "Toast \"Syncing … to Tally\", then a summary of what synced and what didn't." },
+  { t: "Check Tally features before syncing", s: "pending",
+    gap: "PRD: read whether order processing and tracking numbers are on in Tally. If they're off, keep the PO or GRN in AiA only and say which setting to switch on." },
+  { t: "Order No written per stock item", s: "pending", gap: "PRD open question #1 (engineering). It fails at item level in the A2T tests today." },
+  { t: "PO changed in Tally after sync", s: "pending", gap: "Detect changes via tally_guid + alter_id. A PRD test case." },
+  { t: "Engineering test cases from the PRD", s: "pending",
+    gap: "Same Order No for two vendors · special characters in Order No · one GRN against two POs · partial and full short-close via XML · a batch item pushed without its batch." },
+]},
+
+{ key: "NEO", title: "Neo (chat assistant)", route: "/neo",
+  desc: "Neo prepares and you confirm; it never approves on its own. Every task checks your role.",
+  items: [
+  { t: "Create a PO from a sentence", s: "built",
+    steps: ["\"Order 40 tonnes crude palm from Gokul by 5 Dec\""],
+    exp: "It asks for anything missing and reuses past rates. The card offers Raise / Save as draft / Don't raise. Undo works." },
+  { t: "Raise, edit, duplicate", s: "built",
+    steps: ["\"Raise PO 0046\", \"Change the delivery date on 0043\", \"Repeat the last order from Gokul\""],
+    exp: "The same edit rules apply: \"That change can't be made: …\". Undo is offered." },
+  { t: "Hold, resume, close short, cancel", s: "built",
+    exp: "Each one offers reasons to pick from. Asking to cancel an order that has goods or bills suggests close short instead." },
+  { t: "Record a receipt", s: "built", steps: ["\"Record receipt for PO/26-27/0043\""],
+    exp: "The card shows Record {GRN} / Don't record, with reasons for any rejected goods." },
+  { t: "Match bills waiting for review", s: "built", steps: ["\"Match the bills waiting for review\""],
+    exp: "A table of bills, each with Approve linked / Approve as unordered / Leave for review. Bills with red differences default to Leave." },
+  { t: "Questions", s: "built", steps: ["/late, /tobill, /status 0043"],
+    exp: "Answers about late orders, goods received but not billed, and an order's status." },
+  { t: "Blocked by role", s: "built", steps: ["As Viewer, ask Neo to raise a PO."],
+    exp: "\"You're signed in as Viewer, and that role can't … Nothing was changed.\"" },
+]},
+
+{ key: "LTR", title: "Later phases (tracking only)", route: "PRD Phase 1.5 · 2 · 3",
+  items: [
+  { t: "Linkage dashboard: PO → GRN → Purchase → Payment", s: "later", gap: "Phase 1.5. Tiles for open POs, pending receipt, received not billed, and billed unpaid. A chain view per PO. Filters for vendor, item, PO, period and warehouse. Ageing buckets." },
+  { t: "Payments in the chain", s: "later", gap: "Phase 1.5. PRD question #5: take payments from Tally vouchers or from AiA banking?" },
+  { t: "Item-level fields (order no., tracking no., batch, MRP, expiry…)", s: "later", gap: "Phase 2, switched on or off per company." },
+  { t: "Unit masters (UoM, alternate and compound UQC)", s: "later", gap: "Phase 2." },
+  { t: "Stock indicator in the item picker", s: "later", gap: "Phase 2. Depends on closing stock sync (PRD question #6)." },
+  { t: "Job work, subcontracting, blanket POs", s: "later", gap: "Phase 3." },
+]},
+
+{ key: "BUG", title: "Known issues", route: "Found while reviewing the code",
+  desc: "Confirm each one in the app, then mark it Fail (still there) or Pass (fixed or not real).",
+  items: [
+  { t: "Bulk Approve on Purchases doesn't link bills to POs", s: "bug",
+    steps: ["Select PUR/0421 on the Purchases list → bulk Approve.", "Open PO 0043."],
+    exp: "Should: Billed goes up. Today: it stays at 0%." },
+  { t: "Editing an approved bill skips the differences check", s: "bug",
+    exp: "Should: show the differences dialog before saving. Today: the bill re-links without asking." },
+  { t: "Accountant sees Sync on a draft PO, with a false success", s: "bug",
+    steps: ["As Accountant, open PO 0046 → Sync to Tally."], exp: "Should: no sync on drafts. Today: a success toast, but nothing syncs." },
+  { t: "Done orders still offer Put on hold and Edit", s: "bug",
+    steps: ["Open PO 0041 → More."], exp: "Holding a done order moves it to Awaiting goods." },
+  { t: "Bills match cancelled, closed and on-hold POs by PO no.", s: "bug",
+    exp: "Should: a closed order shouldn't take new bills, or should warn first." },
+  { t: "Billing past the ordered quantity without a receipt note", s: "bug", seed: "PUR/26-27/0426",
+    exp: "Approving 0426 linked leaves PO 0044 in Awaiting goods with Pending 0." },
+  { t: "Copy: \"1 fields need attention\"", s: "bug", exp: "Should read \"1 field needs attention\" on the PO form." },
+  { t: "Copy: select-all says \"bills\" on the PO and receipt lists", s: "bug", exp: "Screen-reader label \"Select all bills on this page\"." },
+  { t: "Copy: raising a draft says \"update the order there\"", s: "bug", exp: "On a first raise it should say what the new-order toast says." },
+  { t: "No \"Syncing…\" message from the panel", s: "bug", exp: "Syncing from the PO or receipt panel shows nothing until it finishes. The list shows progress." },
+  { t: "Neo's red-bill count is case-sensitive", s: "bug", seed: "PUR/26-27/0426",
+    exp: "0426 quotes \"po/26-27/0044\", so it isn't counted under \"Bills with red differences\"." },
+]},
+];
+
+/* ---------- state ---------- */
+const STORE = "aia.po-grn-checklist.v1";
+let saved = {};
+try { saved = JSON.parse(localStorage.getItem(STORE) || "{}") || {}; } catch (e) { saved = {}; }
+const persist = () => { try { localStorage.setItem(STORE, JSON.stringify(saved)); } catch (e) {} };
+
+let collapsed = new Set();
+const LABEL = { built: "Built", partial: "Partly built", pending: "Not built", later: "Later phase", bug: "Known issue" };
+const RESULT = { untested: "Not run", pass: "Pass", fail: "Fail", blocked: "Blocked" };
+const testable = s => s === "built" || s === "partial" || s === "bug";
+
+DATA.forEach(g => g.items.forEach((it, i) => { it.id = g.key + "-" + String(i + 1).padStart(2, "0"); it.group = g; }));
+const ALL = DATA.flatMap(g => g.items);
+
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+/* ---------- render ---------- */
+const $ = id => document.getElementById(id);
+DATA.forEach(g => { const o = document.createElement("option"); o.value = g.key; o.textContent = g.title; $("fGroup").appendChild(o); });
+
+function itemHTML(it) {
+  const r = saved[it.id] || {};
+  const res = r.result || "untested";
+  const hasMore = (it.steps && it.steps.length) || it.exp;
+  const steps = it.steps && it.steps.length
+    ? (it.steps.length > 1 ? "<b>Steps</b><ol>" + it.steps.map(s => "<li>" + esc(s) + "</li>").join("") + "</ol>" : "<b>Steps</b> " + esc(it.steps[0]))
+    : "";
+  const exp = it.exp ? `<div style="margin-top:4px"><b>${it.s === "bug" ? "What happens" : "Expected"}</b> ${esc(it.exp)}</div>` : "";
+  return `<div class="item ${collapsed.has(it.id) ? "" : "open"}" data-id="${it.id}">
+    <div class="id mono">${it.id}</div>
+    <div>
+      <div class="t">${esc(it.t)}</div>
+      ${hasMore ? `<div class="body more">${steps}${exp}</div><button class="toggle-more" type="button" aria-expanded="${!collapsed.has(it.id)}">${collapsed.has(it.id) ? "Show steps" : "Hide steps"}</button>` : ""}
+      ${it.gap ? `<div class="gap ${it.s === "bug" ? "bug" : ""}">${esc(it.gap)}</div>` : ""}
+      ${it.seed ? `<div class="tags"><span class="tag seed mono">${esc(it.seed)}</span></div>` : ""}
+    </div>
+    <div><span class="pill s-${it.s}">${LABEL[it.s]}</span></div>
+    <div class="result">
+      <select aria-label="Result for ${it.id}" class="r-${res}" ${testable(it.s) ? "" : "disabled title='Nothing to test yet'"}>
+        ${Object.entries(RESULT).map(([k, v]) => `<option value="${k}" ${k === res ? "selected" : ""}>${v}</option>`).join("")}
+      </select>
+      ${testable(it.s) ? `<textarea rows="1" placeholder="Notes, build, tester" aria-label="Notes for ${it.id}">${esc(r.note || "")}</textarea>` : ""}
+    </div>
+  </div>`;
+}
+
+function matches(it) {
+  const q = $("q").value.trim().toLowerCase();
+  const fs = $("fStatus").value, fr = $("fResult").value, fg = $("fGroup").value;
+  if (fs && it.s !== fs) return false;
+  if (fg && it.group.key !== fg) return false;
+  if (fr) {
+    if (!testable(it.s)) return false;
+    if ((saved[it.id]?.result || "untested") !== fr) return false;
+  }
+  if (q) {
+    const hay = [it.id, it.t, it.exp, it.gap, it.seed, (it.steps || []).join(" "), it.group.title, saved[it.id]?.note].join(" ").toLowerCase();
+    if (!hay.includes(q)) return false;
+  }
+  return true;
+}
+
+function render() {
+  const out = [];
+  let shown = 0;
+  DATA.forEach(g => {
+    const items = g.items.filter(matches);
+    if (!items.length) return;
+    shown += items.length;
+    const built = g.items.filter(i => i.s === "built").length;
+    const t = g.items.filter(i => testable(i.s));
+    const run = t.filter(i => (saved[i.id]?.result || "untested") !== "untested").length;
+    out.push(`<section class="group" id="g-${g.key}">
+      <div class="group-head"><h2>${esc(g.title)}</h2><span class="route mono">${esc(g.route || "")}</span>
+      <span class="gstat">${g.key === "BUG" ? g.items.length + " issues" : built + " of " + g.items.length + " built"} · ${run}/${t.length} tested</span></div>
+      ${g.desc ? `<p class="group-desc">${esc(g.desc)}</p>` : ""}
+      <div class="list">${items.map(itemHTML).join("")}</div></section>`);
+  });
+  $("groups").innerHTML = out.join("") || `<div class="empty">Nothing matches. Try a different search or clear the filters.</div>`;
+  $("count").textContent = shown + " of " + ALL.length + " items";
+  summary();
+}
+
+function groupStat(sec) {
+  const g = DATA.find(x => "g-" + x.key === sec.id);
+  const t = g.items.filter(i => testable(i.s));
+  const run = t.filter(i => (saved[i.id]?.result || "untested") !== "untested").length;
+  const built = g.items.filter(i => i.s === "built").length;
+  sec.querySelector(".gstat").textContent = (g.key === "BUG" ? g.items.length + " issues" : built + " of " + g.items.length + " built") + " · " + run + "/" + t.length + " tested";
+}
+
+function summary() {
+  const scope = ALL.filter(i => i.s !== "bug");
+  const c = s => scope.filter(i => i.s === s).length;
+  const t = ALL.filter(i => testable(i.s));
+  const rc = k => t.filter(i => (saved[i.id]?.result || "untested") === k).length;
+  const pct = (n, d) => d ? (n / d * 100) : 0;
+  const n = scope.length;
+  $("summary").innerHTML = `
+    <div class="stat"><div class="k">Flows tracked</div><div class="v">${n}</div>
+      <div class="bar" aria-hidden="true"><i style="width:${pct(c("built"), n)}%;background:var(--green)"></i><i style="width:${pct(c("partial"), n)}%;background:var(--amber)"></i><i style="width:${pct(c("pending"), n)}%;background:var(--red)"></i><i style="width:${pct(c("later"), n)}%;background:var(--violet)"></i></div></div>
+    <div class="stat"><div class="k">Built</div><div class="v">${c("built")} <small>+ ${c("partial")} partly</small></div></div>
+    <div class="stat"><div class="k">Still to build</div><div class="v">${c("pending")} <small>Phase 1 · ${c("later")} later</small></div></div>
+    <div class="stat"><div class="k">Tested</div><div class="v">${t.length - rc("untested")}<small> / ${t.length}</small></div>
+      <div class="k" style="margin-top:2px">${rc("pass")} pass · ${rc("fail")} fail · ${rc("blocked")} blocked</div></div>`;
+}
+
+/* ---------- events ---------- */
+["q", "fStatus", "fResult"].forEach(id => $(id).addEventListener("input", render));
+$("fGroup").addEventListener("change", () => {
+  render();
+  const g = $("fGroup").value;
+  if (g) document.getElementById("g-" + g)?.scrollIntoView({ behavior: "smooth", block: "start" });
+});
+$("groups").addEventListener("change", e => {
+  const row = e.target.closest(".item"); if (!row) return;
+  const id = row.dataset.id;
+  if (e.target.tagName === "SELECT") {
+    saved[id] = { ...(saved[id] || {}), result: e.target.value, at: new Date().toISOString() };
+    e.target.className = "r-" + e.target.value;
+    persist(); summary(); groupStat(row.closest(".group"));
+  }
+});
+$("groups").addEventListener("input", e => {
+  if (e.target.tagName !== "TEXTAREA") return;
+  const id = e.target.closest(".item").dataset.id;
+  saved[id] = { ...(saved[id] || {}), note: e.target.value };
+  persist();
+});
+$("groups").addEventListener("click", e => {
+  if (!e.target.classList.contains("toggle-more")) return;
+  const row = e.target.closest(".item");
+  const open = row.classList.toggle("open");
+  e.target.setAttribute("aria-expanded", open);
+  e.target.textContent = open ? "Hide steps" : "Show steps";
+  open ? collapsed.delete(row.dataset.id) : collapsed.add(row.dataset.id);
+});
+$("reset").addEventListener("click", () => {
+  const n = Object.keys(saved).length;
+  if (!n) return;
+  const btn = $("reset");
+  if (btn.dataset.armed) { saved = {}; persist(); render(); btn.textContent = "Clear results"; delete btn.dataset.armed; return; }
+  btn.dataset.armed = "1"; btn.textContent = "Click again to clear";
+  setTimeout(() => { btn.textContent = "Clear results"; delete btn.dataset.armed; }, 3000);
+});
+$("export").addEventListener("click", () => {
+  const cell = v => '"' + String(v ?? "").replace(/"/g, '""') + '"';
+  const rows = [["ID", "Section", "Flow", "Build status", "Steps", "Expected", "Gap / note", "Demo record", "Result", "Tester notes", "Updated"]];
+  ALL.forEach(i => {
+    const r = saved[i.id] || {};
+    rows.push([i.id, i.group.title, i.t, LABEL[i.s], (i.steps || []).join(" | "), i.exp, i.gap, i.seed,
+      testable(i.s) ? RESULT[r.result || "untested"] : "n/a", r.note, r.at ? r.at.slice(0, 10) : ""]);
+  });
+  const blob = new Blob(["﻿" + rows.map(r => r.map(cell).join(",")).join("\r\n")], { type: "text/csv" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "po-grn-checklist-" + new Date().toISOString().slice(0, 10) + ".csv";
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+});
+$("fold").addEventListener("click", () => {
+  const folding = collapsed.size === 0;
+  collapsed = folding ? new Set(ALL.map(i => i.id)) : new Set();
+  $("fold").textContent = folding ? "Expand all" : "Collapse all";
+  render();
+});
+$("print").addEventListener("click", () => window.print());
+const themeBtn = $("theme");
+const sysDark = () => matchMedia("(prefers-color-scheme: dark)").matches;
+function applyTheme(t) {
+  if (t) document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme;
+  const dark = t ? t === "dark" : sysDark();
+  themeBtn.textContent = dark ? "Light mode" : "Dark mode";
+}
+let theme = null; try { theme = localStorage.getItem("aia.checklist-theme"); } catch (e) {}
+applyTheme(theme);
+themeBtn.addEventListener("click", () => {
+  const dark = document.documentElement.dataset.theme ? document.documentElement.dataset.theme === "dark" : sysDark();
+  const next = dark ? "light" : "dark";
+  applyTheme(next); try { localStorage.setItem("aia.checklist-theme", next); } catch (e) {}
+});
+
+render();
+</script>
+</body>
+</html>

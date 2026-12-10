@@ -38,6 +38,9 @@ type Props = {
   context?: React.ReactNode
   /** The box sits near the top (Neo's empty home): the / menu opens below. */
   menuBelow?: boolean
+  /** Drawn inside a surface that owns the edge (Neo's home card): no border
+   *  or fill of its own. */
+  bare?: boolean
 }
 
 type Pick = { id: string; label: string; hint?: string; insert: string }
@@ -70,6 +73,7 @@ export const Composer = forwardRef<HTMLTextAreaElement, Props>(
       placeholder,
       context,
       menuBelow,
+      bare,
     },
     ref
   ) => {
@@ -159,11 +163,12 @@ export const Composer = forwardRef<HTMLTextAreaElement, Props>(
           hidden={!!asking}
           data-guide-id="neo-composer"
           className={cn(
-            "relative z-10 border transition-[border-color,box-shadow,background-color] duration-200",
-            asking
-              ? "rounded-2xl border-input bg-background focus-within:border-brand-edge focus-within:ring-2 focus-within:ring-secondary"
-              : "rounded-xl bg-background",
-            !asking && "border-input focus-within:border-brand-edge"
+            "relative z-10 transition-[border-color,box-shadow,background-color] duration-200",
+            bare
+              ? "rounded-t-2xl"
+              : asking
+                ? "rounded-2xl border border-input bg-background focus-within:border-brand-edge focus-within:ring-2 focus-within:ring-secondary"
+                : "rounded-xl border border-input bg-background focus-within:border-brand-edge"
           )}
         >
           {open && (
@@ -253,7 +258,11 @@ export const Composer = forwardRef<HTMLTextAreaElement, Props>(
           <div
             className={cn(
               "flex items-end gap-1",
-              page ? "items-center px-2.5 py-2.5" : "px-2 py-1.5"
+              bare
+                ? "items-center px-3 py-3.5"
+                : page
+                  ? "items-center px-2.5 py-2.5"
+                  : "px-2 py-1.5"
             )}
           >
             <div className="flex-none">

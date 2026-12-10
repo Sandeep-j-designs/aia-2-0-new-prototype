@@ -10,6 +10,7 @@ import { formatINR } from "@/lib/format"
 import { findOption } from "@/lib/options"
 import { TODAY } from "@/lib/purchases/bills"
 import { godowns, items as itemMasters } from "@/lib/purchase-voucher/masters"
+import { canBill } from "@/lib/purchase-orders/bill-from-order"
 import { linksInto, type LineLink } from "@/lib/purchase-orders/links"
 import {
   canCancel,
@@ -111,6 +112,7 @@ export function OrderRecordPanel({
   const mayClose = useCan("po.close")
   const mayReceive = useCan("grn.edit")
   const maySync = useCan("sync")
+  const mayBill = useCan("purchase.edit")
   const links = store.links
   const status = statusOf(po, links)
   const totals = orderTotals(po.order)
@@ -118,6 +120,7 @@ export function OrderRecordPanel({
   const tracked = isTracked(status)
   const editable = mayEdit && po.state === "open"
   const receivable = canReceive(po, links) && mayReceive
+  const billable = canBill(po, links) && mayBill
   const cancellable = canCancel(po, links) && mayClose
   const closable = canShortClose(po, links) && mayClose
   const holdable = mayClose && (po.state === "open" || po.state === "on-hold")
@@ -292,12 +295,24 @@ export function OrderRecordPanel({
         </>
       }
       actions={
-        receivable && (
-          <Button size="sm" variant="outline" className="mr-1.5" asChild>
-            <Link href={`/purchase-orders/${po.id}/receive`}>
-              Record receipt
-            </Link>
-          </Button>
+        (receivable || billable) && (
+          <span className="mr-1.5 flex gap-1.5">
+            {receivable && (
+              <Button size="sm" variant="outline" asChild>
+                <Link href={`/purchase-orders/${po.id}/receive`}>
+                  Record receipt
+                </Link>
+              </Button>
+            )}
+            {billable && (
+              // Zoho's Convert to Bill: a new bill with what's left to bill.
+              <Button size="sm" variant="outline" asChild>
+                <Link href={`/purchase-vouchers/new?po=${po.id}`}>
+                  Create bill
+                </Link>
+              </Button>
+            )}
+          </span>
         )
       }
     >

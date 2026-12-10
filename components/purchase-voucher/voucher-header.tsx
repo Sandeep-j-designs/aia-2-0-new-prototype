@@ -23,6 +23,8 @@ import {
 
 export type VoucherHeaderProps = {
   title: string
+  /** In the title's place: Voucher Desk's "Post as" picker. */
+  heading?: React.ReactNode
   /** Muted, after the title: the file or voucher no. */
   detail?: string
   backHref?: string
@@ -41,6 +43,7 @@ export type VoucherHeaderProps = {
 
 export function VoucherHeader({
   title,
+  heading,
   detail,
   backHref = "/purchases",
   backLabel = "Back to Purchases",
@@ -64,12 +67,16 @@ export function VoucherHeader({
           <ChevronLeftIcon />
         </Link>
       </Button>
-      <h1 className="flex min-w-0 items-baseline gap-2 text-heading-xsmall">
-        <span className="shrink-0">{title}</span>
-        {detail && (
-          <span className="truncate text-body-medium text-label">{detail}</span>
-        )}
-      </h1>
+      {heading ?? (
+        <h1 className="flex min-w-0 items-baseline gap-2 text-heading-xsmall">
+          <span className="shrink-0">{title}</span>
+          {detail && (
+            <span className="truncate text-body-medium text-label">
+              {detail}
+            </span>
+          )}
+        </h1>
+      )}
       <div className="ml-auto flex items-center gap-2">
         {actions}
         <AlertDialog>

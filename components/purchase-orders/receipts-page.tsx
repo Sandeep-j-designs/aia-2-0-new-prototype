@@ -2,7 +2,7 @@
 
 import * as React from "react"
 import Link from "next/link"
-import { useSearchParams } from "next/navigation"
+import { useRouter, useSearchParams } from "next/navigation"
 import { format } from "date-fns"
 import { toast } from "sonner"
 
@@ -72,6 +72,7 @@ import { ReceiptStatusCell } from "./statuses"
  */
 export function ReceiptsPage() {
   const params = useSearchParams()
+  const router = useRouter()
   const store = useOrders()
   const links = store.links
   const mayReceive = useCan("grn.edit")
@@ -212,6 +213,11 @@ export function ReceiptsPage() {
   function actionsFor(grn: ReceiptNote): RowAction[] {
     return [
       { label: "View receipt note", onSelect: () => open(grn) },
+      {
+        label: "Show on map",
+        onSelect: () =>
+          router.push(`/purchase-orders?view=map&focus=grn:${grn.id}`),
+      },
       ...(maySync && grn.syncStatus !== "synced" && grn.syncStatus !== "syncing"
         ? [{ label: "Sync to Tally", onSelect: () => sync([grn]) }]
         : []),
@@ -279,6 +285,7 @@ export function ReceiptsPage() {
               onClose={() => showRecord(null)}
               expanded={expanded}
               onExpandedChange={setExpanded}
+              mapHref={`/purchase-orders?view=map&focus=grn:${recordReceipt.id}`}
             />
           )
         }

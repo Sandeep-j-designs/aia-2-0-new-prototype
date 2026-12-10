@@ -13,6 +13,7 @@ import {
   type FieldConfiguration,
 } from "@/lib/purchase-voucher/additional-fields"
 import {
+  countNewMasters,
   emptyLedgerLine,
   emptyPurchaseVoucher,
   NARRATION_MAX_LENGTH,
@@ -54,10 +55,16 @@ export function PurchaseVoucherForm({
   intro,
   resetKey,
   matching,
+  orderCell,
+  qtyAllowance,
   ...header
 }: Partial<VoucherHeaderProps> & {
   /** Under Bill Details: the bill's purchase order and its differences. */
   matching?: React.ReactNode
+  /** In Item Details: each line's order, beside its item. */
+  orderCell?: (index: number) => React.ReactNode
+  /** Bills only: under Quantity, how much of the order line it takes. */
+  qtyAllowance?: (index: number) => React.ReactNode
   /** Inside another surface (the All bills record panel): no page header. */
   embedded?: boolean
   /**
@@ -87,6 +94,16 @@ export function PurchaseVoucherForm({
     defaultValues: { ...emptyPurchaseVoucher, ...defaultValues },
   })
   const mode = useWatch({ control: form.control, name: "mode" })
+  const [vendorId, newVendor, items, ledgers] = useWatch({
+    control: form.control,
+    name: ["vendorId", "newVendor", "items", "ledgers"],
+  })
+  const newMasters = countNewMasters({ vendorId, newVendor, items, ledgers })
+  // Approve names what's left, so nothing above the form has to.
+  const masterWord = newMasters === 1 ? "master" : "masters"
+  const submitLabel = newMasters
+    ? `Create ${newMasters} ${masterWord} to approve`
+    : header.submitLabel
   // Cancel puts the stored values back without remounting, so the fields
   // fade back to reading instead of snapping.
   React.useEffect(() => {
@@ -178,7 +195,13 @@ export function PurchaseVoucherForm({
             onAdd={() => setDialog("additional")}
           />
         )}
-        {mode === "item" && <ItemDetailsCard lines={itemLines} />}
+        {mode === "item" && (
+          <ItemDetailsCard
+            lines={itemLines}
+            orderCell={orderCell}
+            qtyAllowance={qtyAllowance}
+          />
+        )}
         {mode === "item" && <Separator />}
         <LedgersCard lines={ledgerLines} />
         <Separator />
@@ -239,7 +262,17 @@ export function PurchaseVoucherForm({
               }}
               noValidate
               onSubmit={form.handleSubmit(onSubmit, (errors) =>
-                toast.error(`${countErrors(errors)} fields need attention`)
+                toast.error(
+                  newMasters
+                    ? `Create ${newMasters} new ${masterWord} first`
+                    : `${countErrors(errors)} fields need attention`,
+                  newMasters
+                    ? {
+                        description:
+                          "They're marked New. Create each one from its field, or pick an existing one.",
+                      }
+                    : undefined
+                )
               )}
               onKeyDown={onKeyDown}
               className={
@@ -249,7 +282,10 @@ export function PurchaseVoucherForm({
               }
             >
               {!embedded && (
-                <VoucherHeader {...(header as VoucherHeaderProps)} />
+                <VoucherHeader
+                  {...(header as VoucherHeaderProps)}
+                  submitLabel={submitLabel}
+                />
               )}
               {document ? (
                 <ResizablePanelGroup

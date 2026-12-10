@@ -60,6 +60,9 @@ export type FilterId =
   // Purchase Orders only (lib/purchase-orders/table.ts), sharing these controls
   | "poNo"
   | "expectedDate"
+  /** Purchases Map: orders carrying any of these items, raised in a period. */
+  | "item"
+  | "poDate"
   | "orderStatus"
   /** Purchase Orders' PRD fulfilment status (orderStatus stays Sales Orders'). */
   | "poStatus"
@@ -330,6 +333,8 @@ export type Filters = {
   // Purchase Orders only
   poNo: string
   expectedDate?: DateRange
+  item: string[]
+  poDate?: DateRange
   orderStatus: ("draft" | "open" | "closed" | "cancelled")[]
   poStatus: OrderStatus[]
   received: ProgressFilter[]
@@ -357,6 +362,7 @@ export const NO_FILTERS: Filters = {
   status: [],
   processing: [],
   poNo: "",
+  item: [],
   orderStatus: [],
   poStatus: [],
   received: [],
@@ -386,6 +392,7 @@ export function isActive(filters: Filters, id: FilterId) {
     case "dueDate":
     case "lastEditedAt":
     case "expectedDate":
+    case "poDate":
     case "uploadedAt":
     case "shipBy":
       return Boolean(filters[id])

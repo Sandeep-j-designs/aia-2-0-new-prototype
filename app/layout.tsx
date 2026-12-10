@@ -9,6 +9,7 @@ import { SyncDialogProvider } from "@/components/purchases/sync-dialog"
 import { OrdersProvider } from "@/components/purchase-orders/orders-provider"
 import { SalesOrdersProvider } from "@/components/sales-orders/orders-provider"
 import { NeoProvider } from "@/components/neo/provider"
+import { DeskProvider } from "@/components/voucher-desk/desk-provider"
 import { NeoPanel } from "@/components/neo/panel"
 import { NeoShell } from "@/components/neo/shell"
 import { Toaster } from "@/components/ui/sonner"
@@ -43,14 +44,16 @@ export default function RootLayout({
             <BillsProvider>
               <OrdersProvider>
                 <SalesOrdersProvider>
-                  <SyncDialogProvider>
-                    {/* Neo sits inside the stores, so its tasks change
+                  <DeskProvider>
+                    <SyncDialogProvider>
+                      {/* Neo sits inside the stores, so its tasks change
                         the same orders, receipt notes and bills. */}
-                    <NeoProvider>
-                      <NeoShell>{children}</NeoShell>
-                      <NeoPanel />
-                    </NeoProvider>
-                  </SyncDialogProvider>
+                      <NeoProvider>
+                        <NeoShell>{children}</NeoShell>
+                        <NeoPanel />
+                      </NeoProvider>
+                    </SyncDialogProvider>
+                  </DeskProvider>
                 </SalesOrdersProvider>
               </OrdersProvider>
             </BillsProvider>

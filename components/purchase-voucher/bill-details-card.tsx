@@ -11,6 +11,7 @@ import {
   voucherTypes,
   type Vendor,
 } from "@/lib/purchase-voucher/masters"
+import type { VendorMaster } from "@/lib/purchase-voucher/master-schema"
 import { needsGstin, type PurchaseVoucher } from "@/lib/purchase-voucher/schema"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { FieldGroup } from "@/components/ui/field"
@@ -25,15 +26,34 @@ import { CreateVendorDialog } from "./dialogs/create-vendor-dialog"
 import { useMasters } from "./masters-provider"
 
 export function BillDetailsCard() {
-  const { control, setValue } = useFormContext<PurchaseVoucher>()
+  const { control, getValues, setValue } = useFormContext<PurchaseVoucher>()
   const { vendors } = useMasters()
   const gstTreatment = useWatch({ control, name: "gstTreatment" })
-  // The new vendor's prefilled name while the dialog is open, else null.
-  const [creatingVendor, setCreatingVendor] = React.useState<string | null>(
-    null
-  )
+  const gstin = useWatch({ control, name: "gstin" })
+  const newVendor = useWatch({ control, name: "newVendor" })
+  // What the new vendor is prefilled with while the dialog is open, else null.
+  const [creatingVendor, setCreatingVendor] = React.useState<{
+    name: string
+    defaults?: Partial<VendorMaster>
+  } | null>(null)
+
+  /** The vendor as the bill prints it, for Create Vendor. */
+  function vendorFromBill(): Partial<VendorMaster> {
+    const [treatment, state] = getValues(["gstTreatment", "sourceState"])
+    return {
+      gstin,
+      gstTreatment: treatment,
+      state,
+      address: newVendor?.address ?? "",
+      pincode: newVendor?.pincode ?? "",
+      // A GSTIN carries the PAN in characters 3 to 12.
+      pan: gstin.slice(2, 12),
+    }
+  }
 
   function fillFromVendor(vendor: Vendor | null) {
+    // Once a vendor is picked, what the bill named no longer matters.
+    if (vendor) setValue("newVendor", undefined)
     // A bill's address must be one of its vendor's, so a new vendor resets it.
     setValue("billingAddressId", vendor?.addresses[0]?.id ?? "")
     if (!vendor) return
@@ -117,13 +137,31 @@ export function BillDetailsCard() {
             control={control}
             name="vendorId"
             label="Vendor Name"
+            // The row has room, and a vendor's name is the longest value in it.
+            className="@2xl:col-span-2"
             required
             options={vendors}
             placeholder="Select Vendor"
             searchPlaceholder="Search vendors"
             emptyMessage="No vendor matches."
             onSelect={fillFromVendor}
-            create={{ label: "Create vendor", onCreate: setCreatingVendor }}
+            create={{
+              label: "Create vendor",
+              onCreate: (name) => setCreatingVendor({ name }),
+            }}
+            newMaster={
+              newVendor && {
+                name: newVendor.name,
+                note: `Not in your vendors. From the bill: ${
+                  gstin ? `GSTIN ${gstin}` : "no GSTIN"
+                }.`,
+                onCreate: () =>
+                  setCreatingVendor({
+                    name: newVendor.name,
+                    defaults: vendorFromBill(),
+                  }),
+              }
+            }
           />
           <ComboboxField
             control={control}
@@ -177,7 +215,8 @@ export function BillDetailsCard() {
       <CreateVendorDialog
         open={creatingVendor !== null}
         onOpenChange={(open) => !open && setCreatingVendor(null)}
-        defaultName={creatingVendor ?? ""}
+        defaultName={creatingVendor?.name ?? ""}
+        defaults={creatingVendor?.defaults}
         onCreated={(vendor) => {
           setValue("vendorId", vendor.value, { shouldValidate: true })
           fillFromVendor(vendor)

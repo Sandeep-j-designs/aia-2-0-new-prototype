@@ -28,11 +28,7 @@ import type { PurchaseOrderForm } from "./schema"
  * stands is worked out from its lines, not stored.
  */
 export type OrderState =
-  | "draft"
-  | "open"
-  | "on-hold"
-  | "short-closed"
-  | "cancelled"
+  "draft" | "open" | "on-hold" | "short-closed" | "cancelled"
 /**
  * The one chip on an order, named for what it's waiting on: Draft →
  * Awaiting goods → Awaiting bill → Done, or On hold. Short-closed and
@@ -223,7 +219,11 @@ export function preClosed(po: PurchaseOrder, links: LineLink[]) {
   )
 }
 
-export type LineIssue = { index?: number; field?: "itemId" | "qty"; message: string }
+export type LineIssue = {
+  index?: number
+  field?: "itemId" | "qty"
+  message: string
+}
 
 /**
  * PRD: an order can only be edited in what hasn't been received or billed.
@@ -260,7 +260,8 @@ export function editIssues(
       issues.push({
         index,
         field: "qty",
-        message: `At least ${done.toLocaleString("en-IN")} ${master?.unit ?? ""}: that much was received or billed`.trim(),
+        message:
+          `At least ${done.toLocaleString("en-IN")} ${master?.unit ?? ""}: that much was received or billed`.trim(),
       })
   })
   return issues
@@ -283,7 +284,7 @@ export const poId = (poNo: string) => poNo.toLowerCase().replace(/\//g, "-")
 
 type LineSpec = { itemId: string; qty: number; rate: number; discount?: number }
 
-type OrderSpec = {
+export type OrderSpec = {
   vendorId: string
   branchId?: string
   poNo: string
@@ -423,6 +424,21 @@ const SEEDS: Seed[] = [
     syncStatus: "synced",
     lines: [{ itemId: "bleaching-earth", qty: 20000, rate: 21.5 }],
   },
+  // A second open order from the same vendor: caps, and more cans. The
+  // review bill PUR/26-27/0421 quotes 0043 only but carries caps, so its
+  // caps line needs this order (one bill, two orders).
+  {
+    poNo: poNumber(45),
+    vendorId: "time-technoplast",
+    poDate: day(16),
+    leadDays: 10,
+    terms: "net-30",
+    syncStatus: "synced",
+    lines: [
+      { itemId: "hdpe-cap", qty: 15000, rate: 1.85 },
+      { itemId: "hdpe-jerry-can", qty: 5000, rate: 45.2 },
+    ],
+  },
   // Partly received: one receipt note, not billed yet.
   {
     poNo: poNumber(43),
@@ -500,7 +516,12 @@ export function seedProcurement(): ProcurementSeed {
     const lines = (order.items ?? []) as PurchaseOrderForm["items"]
     const synced = state !== "draft" && seed.syncStatus === "synced"
     // What each receipt line still has to be billed, for the pairing.
-    const unbilled: { grn: ReceiptNote; lineId: string; poLine: string; left: number }[] = []
+    const unbilled: {
+      grn: ReceiptNote
+      lineId: string
+      poLine: string
+      left: number
+    }[] = []
 
     for (const doc of [...documents].sort(
       (a, b) => a.date.getTime() - b.date.getTime()
@@ -517,7 +538,11 @@ export function seedProcurement(): ProcurementSeed {
           syncStatus: synced ? "synced" : "not-synced",
           rev: 1,
           history: [
-            { at: doc.date, by: "Harbhajan", text: `Received against ${seed.poNo}` },
+            {
+              at: doc.date,
+              by: "Harbhajan",
+              text: `Received against ${seed.poNo}`,
+            },
           ],
         }
         doc.qty.forEach((qty, index) => {
@@ -553,7 +578,13 @@ export function seedProcurement(): ProcurementSeed {
             docNo: doc.no,
             lineId: billLine,
           }
-          links.push({ id: id(), from, to: poRef(line.lineId), qty, date: doc.date })
+          links.push({
+            id: id(),
+            from,
+            to: poRef(line.lineId),
+            qty,
+            date: doc.date,
+          })
           let rest = qty
           for (const open of unbilled) {
             if (rest <= 0) break
@@ -626,7 +657,108 @@ export function seedProcurement(): ProcurementSeed {
     }
   })
 
+  seedCrossOrder(orders, receipts, links, id)
   return { orders, receipts, links }
+}
+
+/**
+ * One delivery that spans two orders, so the chain has to fork: Time
+ * Technoplast's truck on 20 Nov carried cans for both 0043 and 0045 on
+ * GRN/26-27/0214 (200 cans turned back). Two approved bills split it,
+ * PUR/26-27/0430 and 0431, leaving 500 cans unbilled, and PUR/26-27/0432
+ * bills 0045's caps with nothing received (a 2-way match). The bills
+ * themselves are in lib/purchases/bills.ts, CROSS_ORDER_BILLS.
+ * The review bill PUR/26-27/0421 still fits: 6,000 cans left to bill on
+ * 0043, and 11,000 caps on 0045.
+ */
+function seedCrossOrder(
+  orders: PurchaseOrder[],
+  receipts: ReceiptNote[],
+  links: LineLink[],
+  id: () => string
+) {
+  const at = (h: number, m: number) => new Date(2026, 10, 20, h, m)
+  const o43 = orders.find((po) => po.poNo === poNumber(43))!
+  const o45 = orders.find((po) => po.poNo === poNumber(45))!
+  const poRef = (po: PurchaseOrder, line: number) => ({
+    kind: "po" as const,
+    docId: po.id,
+    docNo: po.poNo,
+    lineId: `${po.id}-l${line}`,
+  })
+
+  const grn: ReceiptNote = {
+    id: grnId("GRN/26-27/0214"),
+    grnNo: "GRN/26-27/0214",
+    date: at(9, 40),
+    vendorId: "time-technoplast",
+    godownId: (o43.order.deliverToId as string) ?? "",
+    challanNo: "TTL/DC/5521",
+    challanDate: at(9, 40),
+    vehicleNo: "MH 48 AY 3317",
+    lines: [
+      { lineId: "grn-26-27-0214-l1", itemId: "hdpe-jerry-can", received: 4000, accepted: 4000, rejected: 0 },
+      { lineId: "grn-26-27-0214-l2", itemId: "hdpe-jerry-can", received: 3200, accepted: 3000, rejected: 200, reason: "Cracked necks" },
+    ],
+    recordedBy: "Harbhajan",
+    syncStatus: "synced",
+    rev: 1,
+    history: [
+      { at: at(9, 40), by: "Harbhajan", text: `Received against ${o43.poNo}, ${o45.poNo}` },
+    ],
+  }
+  receipts.push(grn)
+  const grnRef = (line: 1 | 2) => ({
+    kind: "grn" as const,
+    docId: grn.id,
+    docNo: grn.grnNo,
+    lineId: `${grn.id}-l${line}`,
+  })
+  links.push(
+    { id: id(), from: grnRef(1), to: poRef(o43, 1), qty: 4000, date: grn.date },
+    { id: id(), from: grnRef(2), to: poRef(o45, 2), qty: 3000, date: grn.date }
+  )
+
+  const bill = (no: number, line: number) => ({
+    kind: "bill" as const,
+    docId: `pur-26-27-${pad(no)}`,
+    docNo: `PUR/26-27/${pad(no)}`,
+    lineId: `pur-26-27-${pad(no)}-l${line}`,
+  })
+  const billed = at(11, 0)
+  links.push(
+    // 0430: 0043's 4,000 cans and 2,000 of 0045's, both off the receipt.
+    { id: id(), from: bill(430, 1), to: poRef(o43, 1), qty: 4000, date: billed },
+    { id: id(), from: bill(430, 1), to: grnRef(1), qty: 4000, date: billed },
+    { id: id(), from: bill(430, 2), to: poRef(o45, 2), qty: 2000, date: billed },
+    { id: id(), from: bill(430, 2), to: grnRef(2), qty: 2000, date: billed },
+    // 0431: 500 more of 0045's cans.
+    { id: id(), from: bill(431, 1), to: poRef(o45, 2), qty: 500, date: billed },
+    { id: id(), from: bill(431, 1), to: grnRef(2), qty: 500, date: billed },
+    // 0432: 0045's caps, billed before anything arrived.
+    { id: id(), from: bill(432, 1), to: poRef(o45, 1), qty: 4000, date: billed }
+  )
+
+  const events = (po: PurchaseOrder, texts: [Date, string][]) => {
+    po.history = [
+      ...texts.map(([when, text]) => ({ at: when, by: "Harbhajan" as Editor, text })).reverse(),
+      ...po.history,
+    ]
+    po.lastEditedBy = "Harbhajan"
+    po.lastEditedAt = texts.at(-1)![0]
+  }
+  events(o43, [
+    [grn.date, `Goods received on ${grn.grnNo}`],
+    [billed, "Billed on PUR/26-27/0430"],
+  ])
+  events(o45, [
+    [grn.date, `Goods received on ${grn.grnNo}, 200 pcs rejected`],
+    [billed, "Billed on PUR/26-27/0430, PUR/26-27/0431, PUR/26-27/0432"],
+  ])
+  grn.history = [
+    { at: billed, by: "Harbhajan", text: "Billed on PUR/26-27/0430, PUR/26-27/0431" },
+    ...grn.history,
+  ]
 }
 
 export function nextPoNumber(orders: PurchaseOrder[]) {

@@ -26,7 +26,9 @@ export const ready = (bill: PurchaseBill) =>
 function standing(bill: PurchaseBill, orderId?: string) {
   const s = stores()
   const voucher = (
-    orderId === undefined ? bill.voucher : { ...bill.voucher, orderId }
+    orderId === undefined
+      ? bill.voucher
+      : { ...bill.voucher, orderId, orderIds: undefined }
   ) as Partial<PurchaseVoucher>
   const match = resolveMatch(s.orders, voucher, bill.id)
   const worst = worstSeverity(match.checks)
@@ -194,6 +196,7 @@ export async function matchAndApprove(api: NeoTaskApi, bills: PurchaseBill[]) {
     const voucher = {
       ...(r.valid.data as PurchaseVoucher),
       orderId: pick === UNORDERED ? "" : pick,
+      orderIds: undefined,
     }
     const match = resolveMatch(now.orders, voucher, r.bill.id)
     const linked = withMatch(voucher, match)
@@ -206,7 +209,6 @@ export async function matchAndApprove(api: NeoTaskApi, bills: PurchaseBill[]) {
     now.orders.linkBill(
       { id: r.bill.id, voucherNo: linked.voucherNo, date: linked.billDate },
       linked,
-      linked.orderId ?? "",
       match.pairs
     )
     api.touch([r.bill.id])

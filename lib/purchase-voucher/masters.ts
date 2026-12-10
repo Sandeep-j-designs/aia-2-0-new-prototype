@@ -332,6 +332,14 @@ export const items: Item[] = [
     gstRate: "18",
   },
   {
+    value: "hdpe-cap",
+    label: "HDPE cap, 38 mm",
+    description: "HSN 3923",
+    hsn: "3923",
+    unit: "nos",
+    gstRate: "18",
+  },
+  {
     value: "corrugated-box",
     label: "Corrugated box, 5-ply",
     description: "HSN 4819",

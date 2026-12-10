@@ -15,6 +15,7 @@ import { Shortcuts } from "../shortcuts"
 import { Thread, useLiveMessage } from "../thread"
 import { useComposer } from "../use-composer"
 import { ChatTitle } from "./chat-title"
+import { NeoPeek } from "./neo-peek"
 import { NeoMenuButton, useNeoColumnHidden } from "./index"
 
 const NOTE =
@@ -34,6 +35,7 @@ export function NeoChatPage() {
   const box = useComposer(neo)
   const live = useLiveMessage(neo)
   const input = React.useRef<HTMLTextAreaElement>(null)
+  const homeBox = React.useRef<HTMLDivElement>(null)
   const empty = !neo.messages.length
   const columnHidden = useNeoColumnHidden()
 
@@ -76,6 +78,7 @@ export function NeoChatPage() {
       ref={input}
       variant="page"
       menuBelow={empty}
+      bare={empty}
       placeholder={empty ? "Ask a question or give a command" : undefined}
       value={box.draft}
       busy={!!neo.busy}
@@ -127,70 +130,62 @@ export function NeoChatPage() {
           // my-auto centres the home and still lets it scroll from the top
           // when the window is shorter than it.
           <div className="relative flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto px-5 py-10 sm:px-6 [@media(max-height:700px)]:py-5">
-            <div className="relative my-auto flex w-full flex-col items-center">
-              <span
-                aria-hidden
-                className="neo-home-rise neo-home-emblem grid size-12 place-items-center rounded-[15px] text-brand [@media(max-height:700px)]:size-10"
-              >
-                <svg
-                  viewBox="0 0 24 24"
-                  className="size-6"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth={3.4}
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  <path d="M5 19V6.2C5 4.9 5.8 4.6 6.6 5.6L17.4 18.4C18.2 19.4 19 19.1 19 17.8V5" />
-                </svg>
-              </span>
-              <h2 className="neo-home-rise relative mt-6 text-center text-heading-large text-balance text-foreground [animation-delay:60ms] [@media(max-height:700px)]:mt-4 [@media(max-height:700px)]:text-heading-medium">
-                <span className="text-brand">Hi {CURRENT_USER},</span> what can
-                I help you with?
-              </h2>
-              <p className="neo-home-rise relative mt-3 text-center text-body-large text-subtle [animation-delay:90ms] [@media(max-height:700px)]:mt-2 [@media(max-height:700px)]:text-body-medium">
-                Raise orders, record what came in and match bills to their POs,
-                all from here.
-              </p>
-              <div className="neo-home-rise relative mt-10 w-full max-w-[672px] [animation-delay:120ms] [@media(max-height:700px)]:mt-6">
-                {composer}
+            {/* One surface (30 Nov): the greeting sits in the band Neo peeks
+                into, and the box and its starters are a single card that Neo
+                stands behind. */}
+            <div className="relative mx-auto my-auto w-full max-w-[672px]">
+              <div className="neo-home-rise flex min-h-[100px] flex-col justify-end pr-[136px] pb-5 [animation-delay:60ms] max-sm:pr-0 [@media(max-height:700px)]:min-h-[81px] [@media(max-height:700px)]:pr-[112px] [@media(max-height:700px)]:pb-4">
+                <h2 className="text-heading-large text-pretty text-foreground [@media(max-height:700px)]:text-heading-medium">
+                  <span className="text-brand">Hi {CURRENT_USER},</span> what
+                  can I help you with?
+                </h2>
+                <p className="mt-2 text-body-medium text-pretty text-subtle [@media(max-height:700px)]:mt-1.5">
+                  Raise orders, record what came in and match bills to their
+                  POs, all from here.
+                </p>
               </div>
 
-              <section
-                aria-labelledby="neo-prompts"
-                className="neo-home-rise relative mt-7 flex w-full max-w-[672px] flex-col items-center [animation-delay:180ms] [@media(max-height:700px)]:mt-5"
+              <div
+                ref={homeBox}
+                className="neo-home-rise relative [animation-delay:120ms]"
               >
-                <h3
-                  id="neo-prompts"
-                  className="text-body-medium text-muted-foreground"
-                >
-                  Try one of these prompts:
-                </h3>
-                <ul className="mt-3 flex flex-wrap justify-center gap-2.5">
-                  {HOME_PROMPTS.map((text, i) => {
-                    const Glyph = GLYPHS[i % GLYPHS.length]
-                    return (
-                      <li key={text}>
-                        <button
-                          type="button"
-                          onClick={() => box.send(text)}
-                          className="neo-home-chip group flex h-9 items-center gap-3 rounded-full border border-input bg-background pr-[15px] pl-4 text-label-medium whitespace-nowrap text-foreground outline-none focus-visible:shadow-focus-ring"
-                        >
-                          <Glyph
-                            aria-hidden
-                            className="size-4 flex-none text-subtle"
-                          />
-                          {text}
-                        </button>
-                      </li>
-                    )
-                  })}
-                </ul>
-                <p className="mt-5 text-center text-body-small text-muted-foreground [@media(max-height:700px)]:mt-3">
-                  Neo asks for your confirmation before raising, recording or
-                  syncing anything.
-                </p>
-              </section>
+                <NeoPeek box={homeBox} draft={box.draft} />
+                <div className="neo-home-card relative z-10 rounded-2xl border border-input bg-background">
+                  {composer}
+                  <section
+                    aria-labelledby="neo-prompts"
+                    className="neo-home-tray rounded-b-2xl border-t border-border p-1.5"
+                  >
+                    <h3 id="neo-prompts" className="sr-only">
+                      Starter prompts
+                    </h3>
+                    <ul className="grid grid-cols-[auto_minmax(0,1fr)] gap-0.5 max-sm:grid-cols-1">
+                      {HOME_PROMPTS.map((text, i) => {
+                        const Glyph = GLYPHS[i % GLYPHS.length]
+                        return (
+                          <li key={text} className="flex">
+                            <button
+                              type="button"
+                              onClick={() => box.send(text)}
+                              className="group flex min-h-10 flex-1 items-center gap-2.5 rounded-lg px-3 py-2 text-left text-body-medium text-subtle transition-colors outline-none hover:bg-hover hover:text-foreground focus-visible:shadow-focus-ring"
+                            >
+                              <Glyph
+                                aria-hidden
+                                className="size-4 flex-none text-muted-foreground transition-colors group-hover:text-brand"
+                              />
+                              <span className="min-w-0 text-pretty">{text}</span>
+                            </button>
+                          </li>
+                        )
+                      })}
+                    </ul>
+                  </section>
+                </div>
+              </div>
+
+              <p className="mt-4 text-center text-body-small text-muted-foreground [@media(max-height:700px)]:mt-3">
+                Neo asks before raising, recording or syncing anything.
+              </p>
             </div>
           </div>
         ) : (

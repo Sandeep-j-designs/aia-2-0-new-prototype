@@ -21,10 +21,31 @@ import {
   ItemDescription,
   ItemTitle,
 } from "@/components/ui/item"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import { FieldDescription } from "@/components/ui/field"
 import { InputGroupAddon } from "@/components/ui/input-group"
 import { selectTriggerClassName } from "@/components/ui/select"
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip"
 import { ClearButton } from "./clear-button"
 import { FormField, type FormFieldProps } from "./form-field"
+
+/**
+ * A master the document names that isn't in the masters yet. While the
+ * field is empty it shows that name, tagged New, with Create inside the box.
+ */
+export interface PickerNewMaster {
+  /** The name as the document prints it. */
+  name: string
+  /** Under the field: why it's new and what the document says about it. */
+  note: string
+  /** Opens the master's create dialog, filled in from the document. */
+  onCreate: () => void
+}
 
 export type PickerCreate = {
   /** The row's label, e.g. "Create vendor". */
@@ -45,6 +66,8 @@ type ComboboxFieldProps<
   onSelect?: (option: O | null) => void
   /** A "+ Create …" row at the foot of the list, for a missing master. */
   create?: PickerCreate
+  /** The document named a master that doesn't exist yet. */
+  newMaster?: PickerNewMaster
   /** A per-row action beside the label, e.g. "Edit"; it never selects the row. */
   itemAction?: (option: O) => React.ReactNode
   /** Can't open, e.g. until the field it depends on is filled. */
@@ -65,6 +88,7 @@ export function ComboboxField<T extends FieldValues, O extends Option>({
   emptyMessage = "Nothing matches.",
   onSelect,
   create,
+  newMaster,
   itemAction,
   variant,
   disabled,
@@ -79,6 +103,8 @@ export function ComboboxField<T extends FieldValues, O extends Option>({
     <FormField {...props}>
       {({ field, fieldState, id }) => {
         const selected = findOption(options, field.value) ?? null
+        // Picking or creating a master fills the field and retires this.
+        const pending = selected ? undefined : newMaster
         return (
           <Combobox
             items={options}
@@ -104,16 +130,31 @@ export function ComboboxField<T extends FieldValues, O extends Option>({
               onBlur={field.onBlur}
               invalid={fieldState.invalid}
               label={props.label}
-              filled={!!selected}
-              clearable={!props.required}
+              filled={!!selected || !!pending}
+              clearable={!props.required && !pending}
               onClear={() => {
                 field.onChange("")
                 onSelect?.(null)
                 triggerRef.current?.focus()
               }}
+              adornment={pending && <Badge variant="outline">New</Badge>}
+              action={
+                pending && (
+                  <CreateNewButton
+                    name={pending.name}
+                    // In a table cell the name needs the room: just the +.
+                    compact={props.hideLabel}
+                    onCreate={pending.onCreate}
+                  />
+                )
+              }
+              compactAction={props.hideLabel}
             >
-              {selected?.label ?? placeholder}
+              {selected?.label ?? pending?.name ?? placeholder}
             </PickerTrigger>
+            {pending && (
+              <FieldDescription data-edit-only>{pending.note}</FieldDescription>
+            )}
             <ComboboxContent
               anchor={anchorRef}
               // A ghost trigger hugs its text, so the list keeps a usable width.
@@ -187,6 +228,8 @@ export function PickerTrigger({
   clearable = true,
   onClear,
   adornment,
+  action,
+  compactAction,
   children,
 }: {
   variant?: PickerVariant
@@ -202,6 +245,13 @@ export function PickerTrigger({
   onClear: () => void
   /** Sits before the chevron/×, e.g. a "Class" badge. */
   adornment?: React.ReactNode
+  /**
+   * A control at the end of the box, before the chevron, e.g. Create for a
+   * new master. A sibling of the trigger, never nested in it.
+   */
+  action?: React.ReactNode
+  /** The action is icon-only, so the text needs less room kept for it. */
+  compactAction?: boolean
   children: React.ReactNode
 }) {
   return (
@@ -226,11 +276,65 @@ export function PickerTrigger({
             "max-w-md border-transparent bg-transparent px-2 hover:border-transparent hover:bg-hover data-popup-open:border-transparent data-popup-open:bg-hover"
         )}
       >
-        <span className="min-w-0 flex-1 truncate text-left">{children}</span>
+        <span
+          className={cn(
+            "min-w-0 flex-1 truncate text-left",
+            // A name read from a document is a value, not a placeholder.
+            action && "text-foreground"
+          )}
+          title={action ? String(children) : undefined}
+        >
+          {children}
+        </span>
         {adornment}
+        {action && (
+          // Keeps the action's place before the chevron; the action itself
+          // sits over it, outside the trigger.
+          <span
+            aria-hidden
+            className={cn("shrink-0", compactAction ? "w-7" : "w-20")}
+          />
+        )}
       </ComboboxTrigger>
       {filled && clearable && <ClearButton label={label} onClear={onClear} />}
+      {action && (
+        <div className="absolute inset-y-0 end-8 flex items-center">
+          {action}
+        </div>
+      )}
     </div>
+  )
+}
+
+/** Create, inside a field that holds a master the document named. */
+function CreateNewButton({
+  name,
+  compact,
+  onCreate,
+}: {
+  name: string
+  compact?: boolean
+  onCreate: () => void
+}) {
+  const button = (
+    <Button
+      type="button"
+      variant="ghost"
+      size={compact ? "icon-sm" : "sm"}
+      aria-label={`Create ${name}`}
+      className="text-primary hover:text-primary"
+      onClick={onCreate}
+    >
+      <PlusIcon data-icon={compact ? undefined : "inline-start"} />
+      {!compact && "Create"}
+    </Button>
+  )
+  if (!compact) return button
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>{button}</TooltipTrigger>
+      <TooltipContent>Create {name}</TooltipContent>
+    </Tooltip>
   )
 }
 

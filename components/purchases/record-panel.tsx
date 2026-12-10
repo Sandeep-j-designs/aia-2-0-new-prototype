@@ -19,6 +19,8 @@ import {
 import { MastersProvider } from "@/components/purchase-voucher/masters-provider"
 import { PurchaseVoucherForm } from "@/components/purchase-voucher/purchase-voucher-form"
 import {
+  LineOrderCell,
+  LineQtyAllowance,
   OrderMatchCard,
   resolveMatch,
   withMatch,
@@ -122,6 +124,12 @@ export function RecordPanel({
             </header>
           }
           matching={<OrderMatchCard billId={bill.id} />}
+          qtyAllowance={(index) => (
+            <LineQtyAllowance index={index} billId={bill.id} />
+          )}
+          orderCell={(index) => (
+            <LineOrderCell index={index} billId={bill.id} />
+          )}
           onSubmit={(voucher) => {
             // An edit re-links: the flags show on the card as it's edited,
             // so saving doesn't ask again.
@@ -131,7 +139,6 @@ export function RecordPanel({
             orders.linkBill(
               { id: bill.id, voucherNo: linked.voucherNo, date: linked.billDate },
               linked,
-              linked.orderId,
               match.pairs
             )
             edit.leaveEdit()

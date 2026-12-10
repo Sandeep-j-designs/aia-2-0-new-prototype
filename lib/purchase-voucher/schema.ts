@@ -7,6 +7,20 @@ export const NARRATION_MAX_LENGTH = 500
 
 const GSTIN = /^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/
 
+/**
+ * A master the document names that isn't in the masters yet, as it was
+ * read. The field holding it stays empty until someone creates the master
+ * (filled in from this) or picks an existing one; then it's dropped.
+ */
+export const newMasterSchema = z.object({
+  name: z.string(),
+  /** Items: the unit the bill counts in. */
+  unit: z.string().optional(),
+  /** Vendors: the address and pincode printed on the bill. */
+  address: z.string().optional(),
+  pincode: z.string().optional(),
+})
+
 export const itemLineSchema = z.object({
   /**
    * A stable id for the line, so receipt notes and bills can link to it
@@ -14,10 +28,16 @@ export const itemLineSchema = z.object({
    * never typed. Not RHF's `id`, which useFieldArray keeps for itself.
    */
   lineId: z.string().optional(),
+  /**
+   * Bills only: the order this line is on. "" = someone marked the line
+   * not ordered; undefined = let matching place it.
+   */
+  orderId: z.string().optional(),
   /** Bills only: the PO line this bill line is linked to ("" = none). */
   orderLineId: z.string().optional(),
   description: z.string().max(DESCRIPTION_MAX_LENGTH),
   itemId: z.string(),
+  newItem: newMasterSchema.optional(),
   kind: z.enum(["goods", "service"]),
   hsn: z.string(),
   gstRate: z.string(),
@@ -33,6 +53,7 @@ export const itemLineSchema = z.object({
 export const ledgerLineSchema = z.object({
   description: z.string().max(DESCRIPTION_MAX_LENGTH),
   ledgerId: z.string(),
+  newLedger: newMasterSchema.optional(),
   hsn: z.string(),
   gstRate: z.string(),
   taxability: z.string(),
@@ -95,9 +116,16 @@ export const purchaseVoucherSchema = z
      * "" = confirmed as unordered; undefined = not decided yet.
      */
     orderId: z.string().optional(),
+    /**
+     * Every order the bill is on, once someone picks them. [] = confirmed
+     * as unordered; undefined = not decided. Wins over orderId, which
+     * stays for single-order callers (Neo).
+     */
+    orderIds: z.array(z.string()).optional(),
     costCentreByClass: z.boolean(),
     costCentreId: z.string(),
-    vendorId: z.string().min(1, "Select the vendor"),
+    vendorId: z.string(),
+    newVendor: newMasterSchema.optional(),
     vendorCostCentreId: z.string(),
     billingAddressId: z.string(),
     gstTreatment: z.string().min(1, "Select the GST treatment"),
@@ -120,6 +148,14 @@ export const purchaseVoucherSchema = z
         ctx.addIssue({ code: "custom", path, message })
       const positive = (value: string) => Number(value) > 0
 
+      if (!voucher.vendorId)
+        issue(
+          ["vendorId"],
+          voucher.newVendor
+            ? "Create this vendor, or pick an existing one"
+            : "Select the vendor"
+        )
+
       if (needsGstin(voucher.gstTreatment) && !voucher.gstin)
         issue(["gstin"], "Enter the GSTIN")
       else if (voucher.gstin && !GSTIN.test(voucher.gstin))
@@ -134,7 +170,13 @@ export const purchaseVoucherSchema = z
         if (items.length === 0) issue(["items"], "Add a line item")
         voucher.items.forEach((line, index) => {
           if (isBlankItemLine(line) && items.length > 0) return
-          if (!line.itemId) issue(["items", index, "itemId"], "Select an item")
+          if (!line.itemId)
+            issue(
+              ["items", index, "itemId"],
+              line.newItem
+                ? "Create this item, or pick an existing one"
+                : "Select an item"
+            )
           if (!positive(line.amount))
             issue(["items", index, "amount"], "Enter the amount")
         })
@@ -150,7 +192,12 @@ export const purchaseVoucherSchema = z
         )
           return
         if (!line.ledgerId)
-          issue(["ledgers", index, "ledgerId"], "Select a ledger")
+          issue(
+            ["ledgers", index, "ledgerId"],
+            line.newLedger
+              ? "Create this ledger, or pick an existing one"
+              : "Select a ledger"
+          )
         if (!positive(line.amount))
           issue(["ledgers", index, "amount"], "Enter the amount")
       })
@@ -202,6 +249,7 @@ export const purchaseVoucherSchema = z
 export type PurchaseVoucher = z.infer<typeof purchaseVoucherSchema>
 export type ItemLine = z.infer<typeof itemLineSchema>
 export type LedgerLine = z.infer<typeof ledgerLineSchema>
+export type NewMaster = z.infer<typeof newMasterSchema>
 export type GstLine = z.infer<typeof gstLineSchema>
 export type WithholdingLine = z.infer<typeof withholdingLineSchema>
 export type AdjustmentLine = z.infer<typeof adjustmentLineSchema>
@@ -212,11 +260,34 @@ export function needsGstin(gstTreatment: string) {
 }
 
 export function isBlankItemLine(line: ItemLine) {
-  return !line.itemId && !line.description && !line.qty && !line.amount
+  return (
+    !line.itemId &&
+    !line.newItem &&
+    !line.description &&
+    !line.qty &&
+    !line.amount
+  )
 }
 
 export function isBlankLedgerLine(line: LedgerLine) {
-  return !line.ledgerId && !line.description && !line.amount
+  return !line.ledgerId && !line.newLedger && !line.description && !line.amount
+}
+
+/** Masters the document names that no one has created or picked yet. */
+export function countNewMasters(voucher: {
+  vendorId?: string
+  newVendor?: NewMaster
+  items?: Partial<ItemLine>[]
+  ledgers?: Partial<LedgerLine>[]
+}) {
+  const vendor = voucher.newVendor && !voucher.vendorId ? 1 : 0
+  const items = (voucher.items ?? []).filter(
+    (line) => line.newItem && !line.itemId
+  ).length
+  const ledgers = (voucher.ledgers ?? []).filter(
+    (line) => line.newLedger && !line.ledgerId
+  ).length
+  return vendor + items + ledgers
 }
 
 export const emptyItemLine: ItemLine = {

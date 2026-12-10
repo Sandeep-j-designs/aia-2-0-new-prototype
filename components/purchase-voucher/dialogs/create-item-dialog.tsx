@@ -44,6 +44,8 @@ type CreateItemDialogProps = {
   onCreated: (item: Item, kind: ItemMaster["kind"]) => void
   /** Prefills the name, e.g. with what was typed in the item search. */
   defaultName?: string
+  /** Prefills more of the master, e.g. with what was read from a bill. */
+  defaults?: Partial<ItemMaster>
 }
 
 export function CreateItemDialog({
@@ -51,6 +53,7 @@ export function CreateItemDialog({
   onOpenChange,
   onCreated,
   defaultName = "",
+  defaults,
 }: CreateItemDialogProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -64,6 +67,7 @@ export function CreateItemDialog({
         {/* Mounted only while open, so every visit starts empty. */}
         <CreateItemForm
           defaultName={defaultName}
+          defaults={defaults}
           onCreated={(item, kind) => {
             onCreated(item, kind)
             onOpenChange(false)
@@ -76,15 +80,17 @@ export function CreateItemDialog({
 
 function CreateItemForm({
   defaultName,
+  defaults,
   onCreated,
 }: {
   defaultName: string
+  defaults?: Partial<ItemMaster>
   onCreated: (item: Item, kind: ItemMaster["kind"]) => void
 }) {
   const { addItem } = useMasters()
   const form = useForm<ItemMaster>({
     resolver: zodResolver(itemMasterSchema),
-    defaultValues: { ...emptyItemMaster, name: defaultName },
+    defaultValues: { ...emptyItemMaster, name: defaultName, ...defaults },
   })
   const { control } = form
 

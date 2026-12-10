@@ -2,9 +2,14 @@
 
 import * as React from "react"
 import { PlusIcon, Trash2Icon } from "@/components/icons"
-import { useFormContext, type UseFieldArrayReturn } from "react-hook-form"
+import {
+  useFormContext,
+  useWatch,
+  type UseFieldArrayReturn,
+} from "react-hook-form"
 
 import { costCentres } from "@/lib/purchase-voucher/masters"
+import type { LedgerMaster } from "@/lib/purchase-voucher/master-schema"
 import {
   DESCRIPTION_MAX_LENGTH,
   emptyLedgerLine,
@@ -44,13 +49,33 @@ export function LedgersCard({ lines, title = "Ledgers" }: LedgersCardProps) {
   const { control, getValues, setValue, formState } =
     useFormContext<PurchaseVoucher>()
   const { ledgers } = useMasters()
+  const values = useWatch({ control, name: "ledgers" })
   const selection = useLineSelection(lines.fields.map((line) => line.id))
   // The row whose "+" opened New Ledger; it receives the created ledger.
-  // The line and prefilled name while Create Ledger is open, else null.
+  // The line and what the ledger is prefilled with while Create Ledger is
+  // open, else null.
   const [creating, setCreating] = React.useState<{
     index: number
     name: string
+    defaults?: Partial<LedgerMaster>
   } | null>(null)
+
+  /** A line whose ledger the bill names but the masters don't have. */
+  function newLedgerField(index: number) {
+    const line = values?.[index]
+    if (!line?.newLedger) return undefined
+    const { name } = line.newLedger
+    return {
+      name,
+      note: "Not in your ledgers.",
+      onCreate: () =>
+        setCreating({
+          index,
+          name,
+          defaults: { hsn: line.hsn, gstRate: line.gstRate },
+        }),
+    }
+  }
 
   function deleteSelected() {
     lines.remove(
@@ -130,6 +155,10 @@ export function LedgersCard({ lines, title = "Ledgers" }: LedgersCardProps) {
                               emptyMessage="No ledger matches."
                               onSelect={(ledger) => {
                                 if (!ledger) return
+                                setValue(
+                                  `ledgers.${index}.newLedger`,
+                                  undefined
+                                )
                                 setValue(`ledgers.${index}.hsn`, ledger.hsn)
                                 setValue(
                                   `ledgers.${index}.gstRate`,
@@ -141,6 +170,7 @@ export function LedgersCard({ lines, title = "Ledgers" }: LedgersCardProps) {
                                 onCreate: (name) =>
                                   setCreating({ index, name }),
                               }}
+                              newMaster={newLedgerField(index)}
                             />
                             <HsnLine line={`ledgers.${index}`} />
                           </div>
@@ -223,9 +253,11 @@ export function LedgersCard({ lines, title = "Ledgers" }: LedgersCardProps) {
         open={creating !== null}
         onOpenChange={(open) => !open && setCreating(null)}
         defaultName={creating?.name ?? ""}
+        defaults={creating?.defaults}
         onCreated={(ledger) => {
           if (creating === null) return
           const line = `ledgers.${creating.index}` as const
+          setValue(`${line}.newLedger`, undefined)
           setValue(`${line}.ledgerId`, ledger.value, { shouldValidate: true })
           setValue(`${line}.hsn`, ledger.hsn)
           setValue(`${line}.gstRate`, ledger.gstRate)

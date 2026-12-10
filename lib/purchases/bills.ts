@@ -5,6 +5,8 @@
 import { addDays, addMinutes } from "date-fns"
 import type { DefaultValues } from "react-hook-form"
 
+import type { DocumentPaper } from "@/lib/voucher-desk/paper"
+
 import {
   branches,
   items as itemMasters,
@@ -30,17 +32,21 @@ import {
  * approved: posted as a purchase voucher. deleted: gone from every list.
  */
 export type BillStatus =
-  | "extracting"
-  | "review"
-  | "failed"
-  | "approved"
-  | "deleted"
+  "extracting" | "review" | "failed" | "approved" | "deleted"
 export type SyncStatus = "not-synced" | "syncing" | "synced" | "failed"
 export type BillSource = "upload" | "email" | "whatsapp" | "manual"
 export type PaymentStatus = "unpaid" | "partial" | "paid"
 export type Editor = "Lakksith" | "Harbhajan"
 
-export type BillFile = { name: string; pages: number; sizeKb: number }
+export type BillFile = {
+  name: string
+  pages: number
+  sizeKb: number
+  /** The file itself, when someone uploaded a real one: it is read for real. */
+  blob?: File
+  /** Object URL of `blob`, for the document viewer. */
+  url?: string
+}
 
 export type PurchaseBill = {
   id: string
@@ -66,6 +72,10 @@ export type PurchaseBill = {
   /** Voucher no. of an approved bill with the same vendor and invoice no. */
   duplicateOf?: string
   voucher: DefaultValues<PurchaseVoucher>
+  /** Why a real upload couldn't be read, in the accountant's words. */
+  readError?: string
+  /** Voucher Desk: an order document posted as a bill keeps its paper. */
+  paper?: DocumentPaper
 }
 
 /** Whoever is signed in to the prototype. */
@@ -152,6 +162,54 @@ export function buildVoucher(
       },
     ]
   })
+  return assembleVoucher({
+    vendor,
+    branch,
+    itemLines,
+    ledgerLines,
+    voucherNo: spec.voucherNo,
+    invoiceNo: spec.invoiceNo,
+    voucherDate: spec.voucherDate,
+    billDate: spec.billDate,
+    dueDate: addDays(spec.billDate, spec.creditDays),
+    poNo: spec.poNo,
+    narration: spec.narration,
+  })
+}
+
+type ItemLineValues = typeof emptyItemLine
+type LedgerLineValues = typeof emptyLedgerLine
+
+/**
+ * A voucher from lines already resolved to masters: GST breakup, TDS and
+ * round off worked out so the figures reconcile. Seeds and bills read from
+ * an uploaded file both end here.
+ */
+export function assembleVoucher({
+  vendor,
+  branch,
+  itemLines,
+  ledgerLines,
+  voucherNo,
+  invoiceNo,
+  voucherDate,
+  billDate,
+  dueDate,
+  poNo,
+  narration,
+}: {
+  vendor: (typeof vendors)[number]
+  branch: (typeof branches)[number]
+  itemLines: ItemLineValues[]
+  ledgerLines: LedgerLineValues[]
+  voucherNo: string
+  invoiceNo: string
+  voucherDate: Date
+  billDate?: Date
+  dueDate?: Date
+  poNo?: string
+  narration?: string
+}): DefaultValues<PurchaseVoucher> {
   const mode = itemLines.length ? "item" : "accounting"
   const draft = {
     mode,
@@ -198,12 +256,12 @@ export function buildVoucher(
     mode,
     branchId: branch.value,
     voucherTypeId: "purchase",
-    voucherNo: spec.voucherNo,
-    voucherDate: spec.voucherDate,
-    billDate: spec.billDate,
-    dueDate: addDays(spec.billDate, spec.creditDays),
-    invoiceNo: spec.invoiceNo,
-    poNo: spec.poNo ?? "",
+    voucherNo,
+    voucherDate,
+    billDate,
+    dueDate,
+    invoiceNo,
+    poNo: poNo ?? "",
     costCentreByClass: false,
     costCentreId: "harihar-plant",
     vendorId: vendor.value,
@@ -216,7 +274,7 @@ export function buildVoucher(
     purchaseLedgerId: mode === "item" ? purchaseLedgerFor(itemLines) : "",
     items: mode === "item" ? itemLines : [emptyItemLine],
     ledgers: ledgerLines.length ? ledgerLines : [emptyLedgerLine],
-    narration: spec.narration ?? "",
+    narration: narration ?? "",
     rcm: false,
     gstLines,
     withholdings,
@@ -372,7 +430,8 @@ const VENDOR_CYCLE = [
 
 /**
  * Bills waiting for review that were ordered, one per matching case (P2P
- * PRD): an exact PO no. with the rate a little over (amber), a different
+ * PRD): an exact PO no. with the rate a little over (amber) and a caps
+ * line that's on another of the vendor's orders (0045), a different
  * GST rate (red), more billed than ordered with no receipt note (red), and
  * two with no PO no. that get suggestions. The rest are unordered.
  * Figures follow the seeded orders in lib/purchase-orders/orders.ts.
@@ -380,7 +439,10 @@ const VENDOR_CYCLE = [
 const ORDER_BILLS: Record<string, { lines?: LineSpec[]; poNo?: string }> = {
   "time-technoplast": {
     poNo: "PO/26-27/0043",
-    lines: [{ itemId: "hdpe-jerry-can", qty: 6000, rate: 45.9 }],
+    lines: [
+      { itemId: "hdpe-jerry-can", qty: 6000, rate: 45.9 },
+      { itemId: "hdpe-cap", qty: 6000, rate: 1.85 },
+    ],
   },
   "ashapura-perfoclay": {
     poNo: "po/26-27/0044",
@@ -393,6 +455,44 @@ const ORDER_BILLS: Record<string, { lines?: LineSpec[]; poNo?: string }> = {
     lines: [{ itemId: "nitrogen-cylinder", qty: 15, rate: 760 }],
   },
 }
+
+/**
+ * Approved bills against one delivery that covered two orders (receipt
+ * note GRN/26-27/0214): two bills split it, and a third bills caps that
+ * haven't arrived. orderLineId is the PO line each bill line fulfils.
+ */
+const CROSS_ORDER_BILLS: {
+  no: number
+  invoiceNo: string
+  poNo: string
+  lines: { itemId: string; qty: number; rate: number; orderLineId: string }[]
+}[] = [
+  {
+    no: 430,
+    invoiceNo: "TTL/8812",
+    poNo: "PO/26-27/0043, 0045",
+    lines: [
+      { itemId: "hdpe-jerry-can", qty: 4000, rate: 45.2, orderLineId: "po-26-27-0043-l1" },
+      { itemId: "hdpe-jerry-can", qty: 2000, rate: 45.2, orderLineId: "po-26-27-0045-l2" },
+    ],
+  },
+  {
+    no: 431,
+    invoiceNo: "TTL/8819",
+    poNo: "PO/26-27/0045",
+    lines: [
+      { itemId: "hdpe-jerry-can", qty: 500, rate: 45.2, orderLineId: "po-26-27-0045-l2" },
+    ],
+  },
+  {
+    no: 432,
+    invoiceNo: "TTL/8820",
+    poNo: "PO/26-27/0045",
+    lines: [
+      { itemId: "hdpe-cap", qty: 4000, rate: 1.85, orderLineId: "po-26-27-0045-l1" },
+    ],
+  },
+]
 
 // A small fixed PRNG, so the list is the same on every load.
 function random(seed: number) {
@@ -418,7 +518,8 @@ function seedBill(
   const vendorId = extra.vendorId ?? VENDOR_CYCLE[index % VENDOR_CYCLE.length]
   const profile = PROFILES[vendorId]
   const voucherNo = `PUR/26-27/${pad(voucherNumber)}`
-  const invoiceNo = extra.invoiceNo ?? `${profile.prefix}${between(n, 1000, 9999)}`
+  const invoiceNo =
+    extra.invoiceNo ?? `${profile.prefix}${between(n, 1000, 9999)}`
   const voucherDate = addDays(billDate, between(n, 0, 3))
   const voucher = buildVoucher({
     vendorId,
@@ -539,6 +640,48 @@ function seedBills(): PurchaseBill[] {
     )
   })
 
+  // Approved this morning against Time Technoplast's split delivery
+  // (lib/purchase-orders/orders.ts, seedCrossOrder, holds their links).
+  CROSS_ORDER_BILLS.forEach((spec, i) => {
+    const bill = seedBill(
+      120 + i,
+      "approved",
+      spec.no,
+      new Date(2026, 10, 20),
+      {
+        source: "email",
+        vendorId: "time-technoplast",
+        invoiceNo: spec.invoiceNo,
+        lastEditedBy: "Harbhajan",
+        lastEditedAt: new Date(2026, 10, 20, 11, 0),
+        receivedAt: new Date(2026, 10, 20, 10, 15 + i * 5),
+      },
+      {
+        lines: spec.lines.map(({ itemId, qty, rate }) => ({ itemId, qty, rate })),
+        poNo: spec.poNo,
+      }
+    )
+    const orderIds = [
+      ...new Set(spec.lines.map((line) => line.orderLineId.replace(/-l\d+$/, ""))),
+    ]
+    // Posted the day the bills came in, like the review queue's.
+    bill.voucherDate = new Date(2026, 10, 20)
+    bill.voucher = {
+      ...bill.voucher,
+      voucherDate: bill.voucherDate,
+      orderIds,
+      orderId: orderIds[0],
+      items: (bill.voucher.items ?? []).map((line, index) => ({
+        ...line,
+        orderId: spec.lines[index].orderLineId.replace(/-l\d+$/, ""),
+        orderLineId: spec.lines[index].orderLineId,
+      })),
+    }
+    bills.push(bill)
+  })
+
+  bills.push(newSupplierBill())
+
   // The same TCPL invoice sent twice: the second copy is held back.
   const original = bills.find(
     (bill) => bill.status === "approved" && bill.vendorId === "tcpl-packaging"
@@ -578,6 +721,109 @@ function seedBills(): PurchaseBill[] {
   return bills
 }
 
+/**
+ * A first bill from a supplier nobody has bought from: the vendor, the bag
+ * and the pallet hire aren't in the masters, so the reader keeps what it
+ * read (newVendor, newItem, newLedger) and leaves those ids empty. Freight
+ * matched an existing ledger. Hubballi to Harihar is inside Karnataka, so
+ * CGST + SGST.
+ *
+ *   PP woven bag 50 kg   2,000 × ₹14.50  =  29,000.00   HSN 63053300 · 5%
+ *   Pallet hire                          =   1,800.00   SAC 997319  · 18%
+ *   Freight inward                       =   2,400.00   SAC 996511  · 5%
+ */
+function newSupplierBill(): PurchaseBill {
+  const read = {
+    name: "Shree Balaji Polysacks",
+    gstin: "29AAKFS4410M1Z2",
+    address: "Plot 18, Gokul Road Industrial Area, Hubballi",
+    pincode: "580030",
+  }
+  const billDate = addDays(TODAY, -1)
+  const voucher = assembleVoucher({
+    // Not a master: what the bill says, so tax and totals work it out.
+    vendor: {
+      value: "",
+      label: read.name,
+      gstin: read.gstin,
+      gstTreatment: "regular",
+      stateCode: "29",
+      addresses: [],
+    },
+    branch: branches.find((b) => b.value === "ka")!,
+    itemLines: [
+      {
+        ...emptyItemLine,
+        description: "White, laminated, 50 kg",
+        hsn: "63053300",
+        gstRate: "5",
+        costCentreId: "harihar-plant",
+        godownId: "harihar-main",
+        qty: "2000",
+        rate: "14.50",
+        amount: "29000.00",
+      },
+    ],
+    ledgerLines: [
+      {
+        ...emptyLedgerLine,
+        description: "Wooden pallets, 12 for 30 days",
+        hsn: "997319",
+        gstRate: "18",
+        costCentreId: "harihar-plant",
+        amount: "1800.00",
+      },
+      {
+        ...emptyLedgerLine,
+        description: "Hubballi to Harihar",
+        ledgerId: "freight-inward",
+        hsn: "996511",
+        gstRate: "5",
+        costCentreId: "harihar-plant",
+        amount: "2400.00",
+      },
+    ],
+    voucherNo: "PUR/26-27/0433",
+    invoiceNo: "SBP/26-27/0112",
+    voucherDate: TODAY,
+    billDate,
+    dueDate: addDays(billDate, 30),
+  })
+  voucher.newVendor = {
+    name: read.name,
+    address: read.address,
+    pincode: read.pincode,
+  }
+  voucher.purchaseLedgerId = "packing-materials"
+  voucher.items = voucher.items!.map((line) => ({
+    ...line,
+    newItem: { name: "PP woven bag 50 kg", unit: "nos" },
+  }))
+  voucher.ledgers = voucher.ledgers!.map((line) =>
+    line?.ledgerId ? line : { ...line, newLedger: { name: "Pallet hire" } }
+  )
+  return {
+    id: "pur-26-27-0433",
+    status: "review",
+    source: "email",
+    voucherNo: "PUR/26-27/0433",
+    invoiceNo: "SBP/26-27/0112",
+    vendorId: "",
+    voucherDate: TODAY,
+    billDate,
+    dueDate: addDays(billDate, 30),
+    amount: voucherTotal(voucher),
+    paymentStatus: "unpaid",
+    attachments: 1,
+    lastEditedBy: CURRENT_USER,
+    lastEditedAt: TODAY,
+    syncStatus: "not-synced",
+    file: { name: "SBP_26-27_0112.pdf", pages: 1, sizeKb: 184 },
+    receivedAt: addMinutes(TODAY, -25),
+    voucher,
+  }
+}
+
 export const seedPurchaseBills = seedBills()
 
 /** The next free voucher no. in the PUR/26-27/ series. */
@@ -603,14 +849,20 @@ export function readUploadedBill(
   voucherNumber: number,
   serial: number
 ): PurchaseBill {
-  return seedBill(500 + voucherNumber, "review", voucherNumber, addDays(TODAY, -1), {
-    source: "upload",
-    vendorId: UPLOAD_VENDORS[serial % UPLOAD_VENDORS.length],
-    file,
-    receivedAt: new Date(),
-    lastEditedAt: new Date(),
-    lastEditedBy: CURRENT_USER,
-  })
+  return seedBill(
+    500 + voucherNumber,
+    "review",
+    voucherNumber,
+    addDays(TODAY, -1),
+    {
+      source: "upload",
+      vendorId: UPLOAD_VENDORS[serial % UPLOAD_VENDORS.length],
+      file,
+      receivedAt: new Date(),
+      lastEditedAt: new Date(),
+      lastEditedBy: CURRENT_USER,
+    }
+  )
 }
 
 /** Which tab a bill is listed under. */

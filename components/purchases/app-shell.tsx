@@ -121,7 +121,12 @@ type NavEntry = NavLink & {
 
 const NAV: NavEntry[] = [
   { label: "Dashboard", icon: OverviewIcon },
-  { label: "Voucher Desk", icon: DocumentInboxIcon, badge: "New" },
+  {
+    label: "Voucher Desk",
+    icon: DocumentInboxIcon,
+    badge: "New",
+    href: "/inbox",
+  },
   { label: "Neo", icon: NeoChat, href: "/neo" },
   {
     label: "Payables",

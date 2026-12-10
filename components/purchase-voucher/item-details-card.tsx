@@ -21,6 +21,7 @@ import {
   emptyItemLine,
   type PurchaseVoucher,
 } from "@/lib/purchase-voucher/schema"
+import type { ItemMaster } from "@/lib/purchase-voucher/master-schema"
 import { itemAmount } from "@/lib/purchase-voucher/totals"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -67,21 +68,29 @@ type ItemDetailsCardProps = {
   lines: UseFieldArrayReturn<PurchaseVoucher, "items">
   /** A purchase order has no ledger to post to, so no Purchase Ledger. */
   purchaseLedger?: boolean
+  /** Bills only: the Order column, which order line each line bills. */
+  orderCell?: (index: number) => React.ReactNode
+  /** Bills only: under Quantity, how much of the order line it takes. */
+  qtyAllowance?: (index: number) => React.ReactNode
 }
 
 export function ItemDetailsCard({
   lines,
   purchaseLedger = true,
+  orderCell,
+  qtyAllowance,
 }: ItemDetailsCardProps) {
   const { control, getValues, setValue, formState } =
     useFormContext<PurchaseVoucher>()
   const values = useWatch({ control, name: "items" })
   const selection = useLineSelection(lines.fields.map((line) => line.id))
   const { items } = useMasters()
-  // The line and prefilled name while Create Item is open, else null.
+  // The line and what the item is prefilled with while Create Item is
+  // open, else null.
   const [creating, setCreating] = React.useState<{
     index: number
     name: string
+    defaults?: Partial<ItemMaster>
   } | null>(null)
 
   function recomputeAmount(index: number) {
@@ -91,6 +100,28 @@ export function ItemDetailsCard({
       `items.${index}.discount`,
     ])
     setValue(`items.${index}.amount`, itemAmount({ qty, rate, discount }))
+  }
+
+  /** A line whose item the bill names but the masters don't have. */
+  function newItemField(index: number) {
+    const line = values?.[index]
+    if (!line?.newItem) return undefined
+    const { name, unit } = line.newItem
+    return {
+      name,
+      note: "Not in your items.",
+      onCreate: () =>
+        setCreating({
+          index,
+          name,
+          defaults: {
+            kind: line.kind,
+            hsn: line.hsn,
+            gstRate: line.gstRate,
+            unit: unit ?? "",
+          },
+        }),
+    }
   }
 
   function deleteSelected() {
@@ -127,7 +158,13 @@ export function ItemDetailsCard({
         {(() => {
           const grid = (
             <div className="overflow-hidden rounded-lg border">
-              <Table columnLines className="min-w-382 table-fixed">
+              <Table
+                columnLines
+                className={cn(
+                  "table-fixed",
+                  orderCell ? "min-w-426" : "min-w-382"
+                )}
+              >
                 <TableHeader className="bg-table-header">
                   <TableRow>
                     <TableHead
@@ -142,6 +179,9 @@ export function ItemDetailsCard({
                     </TableHead>
                     <TableHead>Item Description</TableHead>
                     <TableHead className="w-64">Item</TableHead>
+                    {orderCell && (
+                      <TableHead className="w-44">Order</TableHead>
+                    )}
                     <TableHead className="w-52">Cost Centre</TableHead>
                     <TableHead className="w-48">Godown/Location</TableHead>
                     <TableHead className="w-32">Quantity</TableHead>
@@ -211,8 +251,10 @@ export function ItemDetailsCard({
                                 onCreate: (name) =>
                                   setCreating({ index, name }),
                               }}
+                              newMaster={newItemField(index)}
                               onSelect={(item) => {
                                 if (!item) return
+                                setValue(`items.${index}.newItem`, undefined)
                                 setValue(`items.${index}.hsn`, item.hsn)
                                 setValue(`items.${index}.gstRate`, item.gstRate)
                               }}
@@ -245,6 +287,7 @@ export function ItemDetailsCard({
                             </div>
                           </div>
                         </TableCell>
+                        {orderCell && <TableCell>{orderCell(index)}</TableCell>}
                         <TableCell>
                           <ComboboxField
                             control={control}
@@ -269,7 +312,12 @@ export function ItemDetailsCard({
                             emptyMessage="No godown matches."
                           />
                         </TableCell>
-                        <TableCell>
+                        <TableCell
+                          className={cn(
+                            "has-[[data-over=amber]]:[&_[data-slot=input-group]]:border-(--aia-border-warning)",
+                            "has-[[data-over=red]]:[&_[data-slot=input-group]]:border-(--aia-border-danger)"
+                          )}
+                        >
                           <AmountField
                             control={control}
                             name={`items.${index}.qty`}
@@ -279,6 +327,7 @@ export function ItemDetailsCard({
                             suffix={unit ?? "—"}
                             onValueChange={() => recomputeAmount(index)}
                           />
+                          {qtyAllowance?.(index)}
                         </TableCell>
                         <TableCell>
                           <AmountField
@@ -368,9 +417,11 @@ export function ItemDetailsCard({
         open={creating !== null}
         onOpenChange={(open) => !open && setCreating(null)}
         defaultName={creating?.name ?? ""}
+        defaults={creating?.defaults}
         onCreated={(item, kind) => {
           if (creating === null) return
           const line = `items.${creating.index}` as const
+          setValue(`${line}.newItem`, undefined)
           setValue(`${line}.itemId`, item.value, { shouldValidate: true })
           setValue(`${line}.kind`, kind)
           setValue(`${line}.hsn`, item.hsn)

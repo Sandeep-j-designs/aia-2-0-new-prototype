@@ -11,7 +11,7 @@ import {
   type BillFile,
   type PurchaseBill,
 } from "@/lib/purchases/bills"
-import type { PurchaseVoucher } from "@/lib/purchase-voucher/schema"
+import { type PurchaseVoucher } from "@/lib/purchase-voucher/schema"
 
 /** How long the prototype pretends each step takes. */
 const READ_MS = 2600
@@ -29,6 +29,8 @@ type Bills = {
   update: (id: string, patch: Partial<PurchaseBill>) => void
   remove: (ids: string[]) => void
   upload: (files: BillFile[]) => PurchaseBill[]
+  /** Voucher Desk: a document read again as a bill; waits in review. */
+  add: (bill: PurchaseBill) => void
   retry: (id: string) => void
   /** Resolves when Tally has answered for every bill. */
   sync: (ids: string[]) => Promise<SyncResult>
@@ -127,6 +129,13 @@ export function BillsProvider({ children }: { children: React.ReactNode }) {
           )
         )
         return added
+      },
+      add: (bill) => {
+        setBills((list) => [{ ...bill, status: "extracting" }, ...list])
+        window.setTimeout(
+          () => patch([bill.id], () => ({ status: "review" })),
+          READ_MS
+        )
       },
       retry: (id) => {
         patch([id], () => ({ status: "extracting" }))

@@ -15,7 +15,7 @@ import {
   type OrderState,
   type PurchaseOrder,
 } from "@/lib/purchase-orders/orders"
-import { billLinks } from "@/lib/purchase-orders/matching"
+import { billLinks, type Pair } from "@/lib/purchase-orders/matching"
 import { type ReceiptForm } from "@/lib/purchase-orders/receipt"
 import { grnId, type ReceiptNote } from "@/lib/purchase-orders/receipt-notes"
 import type { PurchaseOrderForm } from "@/lib/purchase-orders/schema"
@@ -55,14 +55,14 @@ type Procurement = {
     receipt: ReceiptForm
   ) => ReceiptNote
   /**
-   * An approved bill's links: replaces whatever it linked before. No order
-   * (orderId empty) means an unordered purchase, so it just unlinks.
+   * An approved bill's links: replaces whatever it linked before. Each
+   * line goes to the order it's paired with; no pairs means an unordered
+   * purchase, so it just unlinks.
    */
   linkBill: (
     bill: { id: string; voucherNo: string; date: Date },
     voucher: PurchaseVoucher,
-    orderId: string,
-    pairs: Record<number, string>
+    pairs: Record<number, Pair>
   ) => void
   /** A deleted bill gives its quantities back to the order. */
   unlinkBill: (billId: string) => void
@@ -362,22 +362,23 @@ export function OrdersProvider({ children }: { children: React.ReactNode }) {
         })
         return grn
       },
-      linkBill: (bill, voucher, orderId, pairs) => {
+      linkBill: (bill, voucher, pairs) => {
         const before = links.filter((link) => link.from.docId === bill.id)
         const kept = links.filter((link) => link.from.docId !== bill.id)
-        const po = orderId ? orders.find((o) => o.id === orderId) : undefined
-        const added = po
-          ? billLinks(bill, po, receipts, kept, voucher, pairs).map((link) => ({
-              ...link,
-              id: linkId(),
-            }))
-          : []
+        const ids = new Set(Object.values(pairs).map((p) => p.orderId))
+        const pos = orders.filter((o) => ids.has(o.id))
+        const added = billLinks(bill, pos, receipts, kept, voucher, pairs).map(
+          (link) => ({ ...link, id: linkId() })
+        )
         setLinks([...kept, ...added])
-        // A first link writes the order's and receipt notes' history.
-        if (before.length === 0 && po) {
-          patch([po.id], (order) => ({
-            history: [event(`Billed on ${bill.voucherNo}`), ...order.history],
-          }))
+        // A first link writes each order's and receipt note's history.
+        if (before.length === 0 && pos.length) {
+          patch(
+            pos.map((po) => po.id),
+            (order) => ({
+              history: [event(`Billed on ${bill.voucherNo}`), ...order.history],
+            })
+          )
           const grns = [
             ...new Set(
               added.filter((l) => l.to.kind === "grn").map((l) => l.to.docId)

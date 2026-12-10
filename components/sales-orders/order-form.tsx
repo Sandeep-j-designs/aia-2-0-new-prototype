@@ -43,6 +43,7 @@ import { CreateVendorDialog } from "@/components/purchase-voucher/dialogs/create
 import { ItemDetailsCard } from "@/components/purchase-voucher/item-details-card"
 import { LedgersCard } from "@/components/purchase-voucher/ledgers-card"
 import { useMasters } from "@/components/purchase-voucher/masters-provider"
+import { WithDocument } from "@/components/purchase-voucher/with-document"
 import {
   VoucherHeader,
   type VoucherHeaderProps,
@@ -66,6 +67,7 @@ export function SalesOrderFormScreen({
   intro,
   resetKey,
   after,
+  document,
   ...header
 }: Partial<Omit<VoucherHeaderProps, "children" | "secondaryAction">> & {
   /** Inside a list's record panel: no page header. */
@@ -80,6 +82,8 @@ export function SalesOrderFormScreen({
   resetKey?: number
   /** Under the form, in the same scroll: progress, linked documents. */
   after?: React.ReactNode
+  /** Voucher Desk: the document it was read from, beside the form. */
+  document?: React.ReactNode
   defaultValues?: DefaultValues<SalesOrderForm>
   /** DEV: POST the order, without blank lines. */
   onSubmit: (order: SalesOrderForm) => void
@@ -161,51 +165,53 @@ export function SalesOrderFormScreen({
               }
             />
           )}
-          <main className="@container relative h-full min-h-0 flex-1 overflow-y-auto bg-background">
-            <div className="flex flex-col gap-6 px-8 pt-6 pb-20">
-              {intro}
-              {banner}
-              <OrderDetailsCard />
-              <ItemDetailsCard
-                lines={
-                  itemLines as unknown as UseFieldArrayReturn<
-                    PurchaseVoucher,
-                    "items"
-                  >
-                }
-                purchaseLedger={false}
-              />
-              <Separator />
-              <LedgersCard
-                title="Other Charges"
-                lines={
-                  ledgerLines as unknown as UseFieldArrayReturn<
-                    PurchaseVoucher,
-                    "ledgers"
-                  >
-                }
-              />
-              <Separator />
-              <div className="grid items-start gap-5 @[60rem]:grid-cols-[minmax(0,1fr)_28rem] @[60rem]:gap-8">
-                <div className="flex flex-col gap-5">
-                  <TextareaField
-                    control={form.control}
-                    name="notes"
-                    label="Notes to Customer"
-                    placeholder="Unloading instructions, contact at the customer's store"
-                  />
-                  <TextareaField
-                    control={form.control}
-                    name="terms"
-                    label="Terms and Conditions"
-                    placeholder="Enter Terms and Conditions"
-                  />
+          <WithDocument document={document}>
+            <main className="@container relative h-full min-h-0 flex-1 overflow-y-auto bg-background">
+              <div className="flex flex-col gap-6 px-8 pt-6 pb-20">
+                {intro}
+                {banner}
+                <OrderDetailsCard />
+                <ItemDetailsCard
+                  lines={
+                    itemLines as unknown as UseFieldArrayReturn<
+                      PurchaseVoucher,
+                      "items"
+                    >
+                  }
+                  purchaseLedger={false}
+                />
+                <Separator />
+                <LedgersCard
+                  title="Other Charges"
+                  lines={
+                    ledgerLines as unknown as UseFieldArrayReturn<
+                      PurchaseVoucher,
+                      "ledgers"
+                    >
+                  }
+                />
+                <Separator />
+                <div className="grid items-start gap-5 @[60rem]:grid-cols-[minmax(0,1fr)_28rem] @[60rem]:gap-8">
+                  <div className="flex flex-col gap-5">
+                    <TextareaField
+                      control={form.control}
+                      name="notes"
+                      label="Notes to Customer"
+                      placeholder="Unloading instructions, contact at the customer's store"
+                    />
+                    <TextareaField
+                      control={form.control}
+                      name="terms"
+                      label="Terms and Conditions"
+                      placeholder="Enter Terms and Conditions"
+                    />
+                  </div>
+                  <OrderValueCard />
                 </div>
-                <OrderValueCard />
+                {after}
               </div>
-              {after}
-            </div>
-          </main>
+            </main>
+          </WithDocument>
         </RecordForm>
       </FieldMarks>
     </FormProvider>

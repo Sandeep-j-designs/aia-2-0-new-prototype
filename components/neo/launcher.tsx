@@ -7,6 +7,7 @@ import { NEO_HREF, onNeoPage } from "@/lib/neo/route"
 import { cn } from "@/lib/utils"
 import { NeoMark } from "./neo-mark"
 import { useOptionalNeo } from "./provider"
+import { useNeoMarkState } from "./use-neo-mark-state"
 
 /**
  * Neo's button in the app top bar. Registering tells the panel a launcher
@@ -16,6 +17,7 @@ import { useOptionalNeo } from "./provider"
 export function NeoLauncher({ className }: { className?: string }) {
   const neo = useOptionalNeo()
   const router = useRouter()
+  const markState = useNeoMarkState(neo)
   const register = neo?.registerLauncher
   React.useEffect(() => register?.(), [register])
   if (!neo) return null
@@ -42,7 +44,7 @@ export function NeoLauncher({ className }: { className?: string }) {
         className
       )}
     >
-      <NeoMark className="size-5 rounded-md" />
+      <NeoMark className="size-5 rounded-md" state={markState} />
       <span className="hidden sm:inline">Neo</span>
       {neo.busy && <span className="sr-only">Neo is working</span>}
     </button>

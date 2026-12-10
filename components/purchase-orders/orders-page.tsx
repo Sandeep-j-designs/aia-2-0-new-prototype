@@ -8,6 +8,7 @@ import { toast } from "sonner"
 
 import { cn } from "@/lib/utils"
 import { TODAY } from "@/lib/purchases/bills"
+import { canBill } from "@/lib/purchase-orders/bill-from-order"
 import type { LineLink } from "@/lib/purchase-orders/links"
 import {
   canCancel,
@@ -22,6 +23,15 @@ import {
   type PurchaseOrder,
 } from "@/lib/purchase-orders/orders"
 import { canReceive } from "@/lib/purchase-orders/receipt"
+import { registerOrders } from "@/lib/purchase-orders/register"
+import {
+  exportRows,
+  highlightIds,
+  MAP_HIGHLIGHTS,
+  pipelineTotals,
+  toCsv,
+  type MapHighlight,
+} from "@/lib/purchase-orders/pipeline"
 import {
   inTab,
   matchesOrder,
@@ -35,8 +45,14 @@ import {
   type OrderSort,
   type OrderTab,
 } from "@/lib/purchase-orders/table"
-import { PlusIcon, SearchIcon, SlashIcon } from "@/components/icons"
+import {
+  DownloadIcon,
+  PlusIcon,
+  SearchIcon,
+  SlashIcon,
+} from "@/components/icons"
 import { Button } from "@/components/ui/button"
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { BulkActionBar } from "@/components/purchases/bulk-action-bar"
 import { EmptyState, Pager } from "@/components/purchases/list-parts"
 import { FilterChip } from "@/components/purchases/page-header"
@@ -76,6 +92,20 @@ import {
   useBriefLoading,
 } from "@/components/purchases/list-tabs"
 import { RecordLayout } from "@/components/record/record-panel"
+import { buildMap, type MapShow } from "@/lib/purchase-orders/map"
+import { PurchasesMapCanvas, type MapPick } from "./purchases-map"
+import { MapTotals } from "./map-totals"
+import { ReceiptRecordPanel } from "./receipt-view"
+import { RecordPanel as BillRecordPanel } from "@/components/purchases/record-panel"
+import { useBills } from "@/components/purchases/bills-provider"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
+import { ChevronDownIcon } from "@/components/icons"
 import { OrderRecordPanel } from "./order-view"
 import { useOrders } from "./orders-provider"
 import { ORDER_STATUS, ProgressCell, StatusCell } from "./statuses"
@@ -86,10 +116,35 @@ export function OrdersPage() {
   const params = useSearchParams()
   const store = useOrders()
 
-  const initialTab = ORDER_TABS.some((t) => t.value === params.get("tab"))
-    ? (params.get("tab") as OrderTab)
-    : "all"
+  const bills = useBills()
+  // Two views of the same orders: the list, one row per order, and the
+  // Map, every order joined to its receipt notes and bills (?view=map).
+  const [view, setView] = React.useState<View>(
+    params.get("view") === "map" ? "map" : "list"
+  )
+  const initialTab =
+    view === "list" && ORDER_TABS.some((t) => t.value === params.get("tab"))
+      ? (params.get("tab") as OrderTab)
+      : "all"
   const [tab, setTab] = React.useState<OrderTab>(initialTab)
+  const [highlight, setHighlight] = React.useState<MapHighlight>(() =>
+    view === "map" && MAP_HIGHLIGHTS.some((t) => t.value === params.get("tab"))
+      ? (params.get("tab") as MapHighlight)
+      : "all"
+  )
+  const [show, setShow] = React.useState<MapShow>("attention")
+  const [opened, setOpened] = React.useState<Set<string>>(() => new Set())
+  const [unfolded, setUnfolded] = React.useState<Set<string>>(() => new Set())
+  // Vendors opened or folded by hand; the rest follow Needs attention.
+  const [vendorOpen, setVendorOpen] = React.useState<Map<string, boolean>>(
+    () => new Map()
+  )
+  // A receipt note or bill picked on the map reads in the panel too. Other
+  // lists link here with ?view=map&focus=grn:<id> or bill:<id>.
+  const [mapPick, setMapPick] = React.useState<MapPick | null>(() => {
+    const [kind, id] = (params.get("focus") ?? "").split(":")
+    return (kind === "grn" || kind === "bill") && id ? { kind, id } : null
+  })
   // The order open in the record panel beside the list, from ?id=.
   const [openId, setOpenId] = React.useState<string | null>(params.get("id"))
   const [expanded, setExpanded] = React.useState(false)
@@ -110,6 +165,7 @@ export function OrdersPage() {
   const mayEdit = useCan("po.edit")
   const mayClose = useCan("po.close")
   const mayReceive = useCan("grn.edit")
+  const mayBill = useCan("purchase.edit")
   const maySync = useCan("sync")
   const searchRef = React.useRef<HTMLInputElement>(null)
   const scroller = React.useRef<HTMLDivElement | null>(null)
@@ -151,6 +207,80 @@ export function OrdersPage() {
   const current = Math.min(page, pages - 1)
   const pageRows = rows.slice(current * pageSize, (current + 1) * pageSize)
   const filtered = query.trim() !== "" || filters !== NO_FILTERS
+  const register = registerOrders(
+    sortOrders(
+      store.orders.filter((po) =>
+        matchesOrder(po, store.links, filters, query)
+      ),
+      store.links,
+      sort
+    ),
+    store.links,
+    store.receipts
+  )
+  // The focused document's vendor opens, unless someone folded it by hand.
+  const focusVendor =
+    view !== "map"
+      ? undefined
+      : mapPick?.kind === "grn"
+        ? store.getReceipt(mapPick.id)?.vendorId
+        : mapPick?.kind === "bill"
+          ? bills.get(mapPick.id)?.vendorId
+          : openId
+            ? store.get(openId)?.vendorId
+            : undefined
+  const map = buildMap({
+    orders: register
+      .map((group) => group.po)
+      .concat(
+        // Drafts aren't in the register, but the map shows them waiting.
+        store.orders.filter(
+          (po) =>
+            po.state === "draft" &&
+            matchesOrder(po, store.links, filters, query)
+        )
+      ),
+    receipts: store.receipts,
+    links: store.links,
+    bills: bills.bills,
+    show,
+    opened,
+    unfolded,
+    vendorOpen: new Map([
+      ...(focusVendor ? [[focusVendor, true] as const] : []),
+      ...vendorOpen,
+    ]),
+  })
+  const highlighted = highlightIds(
+    highlight,
+    register,
+    store.links,
+    bills.bills
+  )
+  // The totals follow the search and filters, like the map under them.
+  const totals = pipelineTotals({
+    register,
+    receipts: store.receipts,
+    links: store.links,
+    bills: bills.bills,
+  })
+  const highlightCounts = Object.fromEntries(
+    MAP_HIGHLIGHTS.map((t) => [
+      t.value,
+      totals.find((total) => total.key === t.value)?.count ??
+        register.reduce(
+          (sum, group) =>
+            sum +
+            group.lines.filter((line) =>
+              line.tabs.includes(t.value as (typeof line.tabs)[number])
+            ).length,
+          0
+        ),
+    ])
+  )
+  const mapOrders = map.nodes.flatMap((node) =>
+    node.kind === "po" ? [node.po] : []
+  )
   const openOrder = openId ? store.get(openId) : undefined
   // Drafts open in their form; every other order reads in the panel, and so
   // does a draft for a role that can't edit it.
@@ -172,10 +302,66 @@ export function OrdersPage() {
     setSelected(new Set())
     scroller.current?.scrollTo({ top: 0, left: 0 })
     // Native history: no server round trip, so the rows change at once.
+    window.history.replaceState(null, "", address("list", next, null))
+  }
+
+  function exportChain() {
+    const rows = exportRows(register, store.links, store.receipts, bills.bills)
+    // The byte-order mark makes Excel read ₹ and dashes as UTF-8.
+    const blob = new Blob(["\ufeff" + toCsv(rows)], {
+      type: "text/csv;charset=utf-8",
+    })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement("a")
+    a.href = url
+    a.download = `purchase-chain-${format(new Date(), "yyyy-MM-dd")}.csv`
+    a.click()
+    URL.revokeObjectURL(url)
+    toast(`Exported ${rows.length - 1} order lines`, {
+      description: "One row per PO line, with its receipt notes, bills and payments.",
+      closeButton: true,
+    })
+  }
+
+  function changeHighlight(next: MapHighlight) {
+    setHighlight(next)
+    window.history.replaceState(null, "", address("map", next, openId))
+  }
+
+  function pickOnMap(pick: MapPick, review?: boolean) {
+    if (pick.kind === "po") {
+      setMapPick(null)
+      const po = store.get(pick.id)
+      if (po) open(po)
+      return
+    }
+    // A bill still in review opens on its review screen.
+    if (review) {
+      router.push(`/purchase-vouchers/${pick.id}?from=review`)
+      return
+    }
+    setOpenId(null)
+    setMapPick(pick)
+  }
+
+  function toggle(set: Set<string>, id: string) {
+    const next = new Set(set)
+    if (next.has(id)) next.delete(id)
+    else next.add(id)
+    return next
+  }
+
+  function changeView(next: View) {
+    setView(next)
+    setMapPick(null)
+    setSelected(new Set())
+    setPage(0)
+    scroller.current?.scrollTo({ top: 0, left: 0 })
+    // The open order stays open: it's the same order in either view.
     window.history.replaceState(
       null,
       "",
-      next === "all" ? "/purchase-orders" : `/purchase-orders?tab=${next}`
+      address(next, next === "list" ? tab : highlight, openId)
     )
   }
 
@@ -201,14 +387,17 @@ export function OrdersPage() {
   }
 
   function showRecord(id: string | null) {
+    showRecordIn(view, id)
+  }
+
+  function showRecordIn(where: View, id: string | null) {
     setOpenId(id)
+    if (id) setMapPick(null)
     if (!id) setExpanded(false)
-    const base =
-      tab === "all" ? "/purchase-orders" : `/purchase-orders?tab=${tab}`
     window.history.replaceState(
       null,
       "",
-      id ? `${base}${tab === "all" ? "?" : "&"}id=${id}` : base
+      address(where, where === "list" ? tab : highlight, id)
     )
   }
 
@@ -272,11 +461,26 @@ export function OrdersPage() {
         : [{ label: "View draft", onSelect: () => open(po) }]
     return [
       { label: "View order", onSelect: () => open(po) },
+      {
+        label: "Show on map",
+        onSelect: () => {
+          changeView("map")
+          showRecordIn("map", po.id)
+        },
+      },
       ...(mayReceive && canReceive(po, store.links)
         ? [
             {
               label: "Record receipt",
               onSelect: () => router.push(`/purchase-orders/${po.id}/receive`),
+            },
+          ]
+        : []),
+      ...(mayBill && canBill(po, store.links)
+        ? [
+            {
+              label: "Create bill",
+              onSelect: () => router.push(`/purchase-vouchers/new?po=${po.id}`),
             },
           ]
         : []),
@@ -378,22 +582,57 @@ export function OrdersPage() {
   )
 
   const shownIds = ORDER_COLUMNS.map((c) => c.id)
+  const pickedReceipt =
+    view === "map" && mapPick?.kind === "grn"
+      ? store.getReceipt(mapPick.id)
+      : undefined
+  const pickedBill =
+    view === "map" && mapPick?.kind === "bill"
+      ? bills.get(mapPick.id)
+      : undefined
 
   return (
     <>
       <RecordLayout
-        open={Boolean(recordOrder)}
+        open={Boolean(recordOrder || pickedReceipt || pickedBill)}
         panel={
-          recordOrder && (
-            <OrderRecordPanel
-              po={recordOrder}
-              rows={rows}
-              onOpen={(po) => open(po)}
-              onClose={() => showRecord(null)}
+          pickedReceipt ? (
+            <ReceiptRecordPanel
+              grn={pickedReceipt}
+              rows={[pickedReceipt]}
+              onOpen={(grn) => setMapPick({ kind: "grn", id: grn.id })}
+              onClose={() => setMapPick(null)}
               expanded={expanded}
               onExpandedChange={setExpanded}
-              editRequest={editRequest}
             />
+          ) : pickedBill ? (
+            <BillRecordPanel
+              bill={pickedBill}
+              rows={[pickedBill]}
+              onOpen={(bill) => setMapPick({ kind: "bill", id: bill.id })}
+              onClose={() => setMapPick(null)}
+              onDelete={(bill) => {
+                bills.remove([bill.id])
+                // Its quantities go back to the orders it billed.
+                store.unlinkBill(bill.id)
+                toast(`Deleted ${bill.voucherNo}`, { closeButton: true })
+                setMapPick(null)
+              }}
+              expanded={expanded}
+              onExpandedChange={setExpanded}
+            />
+          ) : (
+            recordOrder && (
+              <OrderRecordPanel
+                po={recordOrder}
+                rows={view === "list" ? rows : mapOrders}
+                onOpen={(po) => open(po)}
+                onClose={() => showRecord(null)}
+                expanded={expanded}
+                onExpandedChange={setExpanded}
+                editRequest={editRequest}
+              />
+            )
           )
         }
       >
@@ -402,39 +641,74 @@ export function OrdersPage() {
             the table header sticks at the top (tables standard). */}
           <div
             ref={scrollerRef}
-            className="min-h-0 flex-1 overflow-auto overscroll-none"
+            className={cn(
+              "min-h-0 flex-1",
+              view === "map"
+                ? "flex flex-col overflow-hidden"
+                : "overflow-auto overscroll-none"
+            )}
           >
             {/* Pinned sideways, so a wide table slides under it alone. */}
             <div className="sticky left-0">
               <div className="flex shrink-0 flex-col gap-3 px-6 py-4">
-                <div className="flex items-center justify-between">
-                  <h1 className="text-heading-medium text-foreground">
+                <div className="flex items-center justify-between gap-4">
+                  <h1 className="min-w-0 truncate text-heading-medium text-foreground">
                     Purchase Orders
                   </h1>
-                  {mayEdit && (
-                    <Button asChild>
-                      <Link href="/purchase-orders/new">
-                        <PlusIcon />
-                        Create purchase order
-                      </Link>
-                    </Button>
-                  )}
+                  <span className="flex shrink-0 items-center gap-3">
+                    <ToggleGroup
+                      type="single"
+                      variant="outline"
+                      size="sm"
+                      spacing={0}
+                      value={view}
+                      onValueChange={(next) => next && changeView(next as View)}
+                      aria-label="View"
+                      className="shrink-0"
+                    >
+                      <ToggleGroupItem value="list">List</ToggleGroupItem>
+                      <ToggleGroupItem value="map">Map</ToggleGroupItem>
+                    </ToggleGroup>
+                    {mayEdit && (
+                      <Button asChild>
+                        <Link href="/purchase-orders/new">
+                          <PlusIcon />
+                          Create purchase order
+                        </Link>
+                      </Button>
+                    )}
+                  </span>
                 </div>
 
-                <ListTabs
-                  label="Purchase orders"
-                  tabs={ORDER_TABS}
-                  value={tab}
-                  counts={Object.fromEntries(
-                    ORDER_TABS.map((t) => [
-                      t.value,
-                      store.orders.filter(inTab(t.value, store.links)).length,
-                    ])
-                  )}
-                  onChange={changeTab}
-                />
+                {view === "map" && (
+                  <MapTotals
+                    totals={totals}
+                    value={highlight}
+                    onChange={changeHighlight}
+                  />
+                )}
 
-                <div className="flex min-w-0 items-center gap-3">
+                {view === "list" ? (
+                  <ListTabs
+                    label="Purchase orders"
+                    tabs={ORDER_TABS}
+                    value={tab}
+                    counts={Object.fromEntries(
+                      ORDER_TABS.map((t) => [
+                        t.value,
+                        store.orders.filter(inTab(t.value, store.links)).length,
+                      ])
+                    )}
+                    onChange={changeTab}
+                  />
+                ) : null}
+
+                <div
+                  className={cn(
+                    "flex min-w-0 items-center gap-3",
+                    view === "map" && "flex-wrap gap-y-2"
+                  )}
+                >
                   <label className="flex h-8 w-[198px] shrink-0 items-center gap-2 rounded-md border border-input bg-(--aia-background-input) px-2 focus-within:border-ring focus-within:shadow-focus-field">
                     <SearchIcon className="size-4 shrink-0 text-icon" />
                     <input
@@ -460,7 +734,10 @@ export function OrdersPage() {
                     </kbd>
                   </label>
                   <span aria-hidden className="h-6 w-px shrink-0 bg-border" />
-                  {(["vendor", "amount"] as const).map((id) => (
+                  {(view === "map"
+                    ? (["vendor", "item", "poDate"] as const)
+                    : (["vendor", "amount"] as const)
+                  ).map((id) => (
                     <FilterChip
                       key={id}
                       id={id}
@@ -471,6 +748,46 @@ export function OrdersPage() {
                       }}
                     />
                   ))}
+                  {view === "map" && (
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button
+                          variant="outline"
+                          className="shrink-0 justify-between gap-1.5"
+                        >
+                          <span className="truncate">
+                            {highlight === "all"
+                              ? "Highlight"
+                              : MAP_HIGHLIGHTS.find((t) => t.value === highlight)
+                                  ?.label}
+                          </span>
+                          <ChevronDownIcon />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="start" className="w-64">
+                        <DropdownMenuRadioGroup
+                          value={highlight}
+                          onValueChange={(next) =>
+                            changeHighlight(next as MapHighlight)
+                          }
+                        >
+                          {MAP_HIGHLIGHTS.map((t) => (
+                            <DropdownMenuRadioItem
+                              key={t.value}
+                              value={t.value}
+                            >
+                              <span className="flex-1">{t.label}</span>
+                              {t.value !== "all" && (
+                                <span className="text-label tabular-nums">
+                                  {highlightCounts[t.value]}
+                                </span>
+                              )}
+                            </DropdownMenuRadioItem>
+                          ))}
+                        </DropdownMenuRadioGroup>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  )}
                   {filtered && (
                     <Button
                       variant="ghost"
@@ -481,90 +798,145 @@ export function OrdersPage() {
                       Reset filters
                     </Button>
                   )}
+                  {view === "map" && (
+                    <Button
+                      variant="outline"
+                      type="button"
+                      className="ml-auto shrink-0"
+                      onClick={exportChain}
+                    >
+                      <DownloadIcon />
+                      Export
+                    </Button>
+                  )}
+                  {view === "map" && (
+                    <ToggleGroup
+                      type="single"
+                      variant="outline"
+                      size="sm"
+                      spacing={0}
+                      value={show}
+                      onValueChange={(next) => {
+                        if (!next) return
+                        setShow(next as MapShow)
+                        setUnfolded(new Set())
+                        setVendorOpen(new Map())
+                      }}
+                      aria-label="Show"
+                      className="shrink-0"
+                    >
+                      <ToggleGroupItem value="attention">
+                        Needs attention
+                      </ToggleGroupItem>
+                      <ToggleGroupItem value="all">Everything</ToggleGroupItem>
+                    </ToggleGroup>
+                  )}
                 </div>
               </div>
             </div>
-            <table
-              className="table-fixed border-separate border-spacing-0 bg-background"
-              style={{ width: tableWidth(shownIds, sizing.widths) }}
-            >
-              <colgroup>
-                <col style={{ width: SELECT_WIDTH }} />
-                {ORDER_COLUMNS.map((column) => (
-                  <col
-                    key={column.id}
-                    style={{ width: sizing.widths[column.id] }}
-                  />
-                ))}
-                <col style={{ width: ACTIONS_WIDTH }} />
-              </colgroup>
-              <thead className="sticky top-0 z-(--aia-layer-sticky)">
-                <tr className="h-row-header bg-table-header">
-                  <SelectAllCell
-                    ids={pageRows.map((po) => po.id)}
-                    selected={selected}
-                    onChange={select}
-                  />
-                  {ORDER_COLUMNS.map((column, index) => (
-                    <HeaderCell
+            {view === "map" ? (
+              <PurchasesMapCanvas
+                map={map}
+                links={store.links}
+                focus={
+                  mapPick ??
+                  (recordOrder ? { kind: "po", id: recordOrder.id } : null)
+                }
+                highlight={highlighted}
+                onPick={pickOnMap}
+                onClear={() => {
+                  setMapPick(null)
+                  showRecord(null)
+                }}
+                onToggleLines={(id) => setOpened((set) => toggle(set, id))}
+                onUnfold={(id) => setUnfolded((set) => toggle(set, id))}
+                onToggleVendor={(id, open) =>
+                  setVendorOpen((list) => new Map(list).set(id, open))
+                }
+              />
+            ) : (
+              <table
+                className="table-fixed border-separate border-spacing-0 bg-background"
+                style={{ width: tableWidth(shownIds, sizing.widths) }}
+              >
+                <colgroup>
+                  <col style={{ width: SELECT_WIDTH }} />
+                  {ORDER_COLUMNS.map((column) => (
+                    <col
                       key={column.id}
-                      label={column.label}
-                      resize={sizing.handle(column.id, index)}
-                      align={column.align}
-                      sortId={column.id}
-                      sort={sort}
-                      onSort={
-                        column.sortable
-                          ? () => {
-                              setSort(nextOrderSort(sort, column.id))
-                              setPage(0)
-                            }
-                          : undefined
-                      }
-                      filter={column.filter}
-                      filters={filters}
-                      onFiltersChange={(next) => {
-                        setFilters(next)
-                        setPage(0)
-                      }}
+                      style={{ width: sizing.widths[column.id] }}
                     />
                   ))}
-                  <ActionsHeader />
-                </tr>
-              </thead>
-              {loading ? (
-                <tbody>
-                  <SkeletonRows
-                    columns={ORDER_COLUMNS.length}
-                    align={ORDER_COLUMNS.map((column) => column.align)}
-                  />
-                </tbody>
-              ) : (
-                <tbody className={rowsEnter}>
-                  {pageRows.map((po) => (
-                    <OrderRow
-                      key={po.id}
-                      po={po}
-                      selected={selected.has(po.id)}
-                      onSelect={(on) => select([po.id], on)}
-                      links={store.links}
-                      active={po.id === recordOrder?.id}
-                      onOpen={() => open(po)}
-                      actions={actionsFor(po)}
+                  <col style={{ width: ACTIONS_WIDTH }} />
+                </colgroup>
+                <thead className="sticky top-0 z-(--aia-layer-sticky)">
+                  <tr className="h-row-header bg-table-header">
+                    <SelectAllCell
+                      ids={pageRows.map((po) => po.id)}
+                      selected={selected}
+                      onChange={select}
                     />
-                  ))}
-                  {pageRows.length === 0 && (
-                    <tr>
-                      <td colSpan={ORDER_COLUMNS.length + 2} className="h-80">
-                        {empty}
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              )}
-            </table>
+                    {ORDER_COLUMNS.map((column, index) => (
+                      <HeaderCell
+                        key={column.id}
+                        label={column.label}
+                        resize={sizing.handle(column.id, index)}
+                        align={column.align}
+                        sortId={column.id}
+                        sort={sort}
+                        onSort={
+                          column.sortable
+                            ? () => {
+                                setSort(nextOrderSort(sort, column.id))
+                                setPage(0)
+                              }
+                            : undefined
+                        }
+                        filter={column.filter}
+                        filters={filters}
+                        onFiltersChange={(next) => {
+                          setFilters(next)
+                          setPage(0)
+                        }}
+                      />
+                    ))}
+                    <ActionsHeader />
+                  </tr>
+                </thead>
+                {loading ? (
+                  <tbody>
+                    <SkeletonRows
+                      columns={ORDER_COLUMNS.length}
+                      align={ORDER_COLUMNS.map((column) => column.align)}
+                    />
+                  </tbody>
+                ) : (
+                  <tbody className={rowsEnter}>
+                    {pageRows.map((po) => (
+                      <OrderRow
+                        key={po.id}
+                        po={po}
+                        selected={selected.has(po.id)}
+                        onSelect={(on) => select([po.id], on)}
+                        links={store.links}
+                        active={po.id === recordOrder?.id}
+                        onOpen={() => open(po)}
+                        actions={actionsFor(po)}
+                      />
+                    ))}
+                    {pageRows.length === 0 && (
+                      <tr>
+                        <td colSpan={ORDER_COLUMNS.length + 2} className="h-80">
+                          {empty}
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                )}
+              </table>
+            )}
           </div>
-          {selectedOrders.length > 0 && (
+          {view === "list" && selectedOrders.length > 0 && (
             <BulkActionBar
               label="Selected orders"
               selectedCount={selectedOrders.length}
@@ -590,17 +962,19 @@ export function OrdersPage() {
             />
           )}
         </div>
-        <Pager
-          page={current}
-          pages={pages}
-          pageSize={pageSize}
-          total={rows.length}
-          onPage={setPage}
-          onPageSize={(size) => {
-            setPageSize(size)
-            setPage(0)
-          }}
-        />
+        {view === "list" && (
+          <Pager
+            page={current}
+            pages={pages}
+            pageSize={pageSize}
+            total={rows.length}
+            onPage={setPage}
+            onPageSize={(size) => {
+              setPageSize(size)
+              setPage(0)
+            }}
+          />
+        )}
       </RecordLayout>
 
       <DeleteOrdersDialog
@@ -672,6 +1046,18 @@ export function OrdersPage() {
       />
     </>
   )
+}
+
+type View = "list" | "map"
+
+/** The page's address for a view, its tab and the open order. */
+function address(view: View, tab: string, id: string | null) {
+  const query = new URLSearchParams()
+  if (view === "map") query.set("view", "map")
+  if (tab !== "all") query.set("tab", tab)
+  if (id) query.set("id", id)
+  const text = query.toString()
+  return text ? `/purchase-orders?${text}` : "/purchase-orders"
 }
 
 const EMPTY_TITLE: Record<OrderTab, string> = {

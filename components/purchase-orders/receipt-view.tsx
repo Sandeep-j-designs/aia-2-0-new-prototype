@@ -76,6 +76,7 @@ export function ReceiptRecordPanel({
   onClose,
   expanded,
   onExpandedChange,
+  mapHref,
 }: {
   grn: ReceiptNote
   /** The list's rows, in the order the table shows them. */
@@ -84,7 +85,10 @@ export function ReceiptRecordPanel({
   onClose: () => void
   expanded: boolean
   onExpandedChange: (expanded: boolean) => void
+  /** Where "Show on map" goes; left out on the map itself. */
+  mapHref?: string
 }) {
+  const router = useRouter()
   const store = useOrders()
   const bills = useBills()
   const maySync = useCan("sync")
@@ -140,7 +144,7 @@ export function ReceiptRecordPanel({
       formId={FORM_ID}
       tools={
         <>
-          {syncable && (
+          {(syncable || mapHref) && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <ToolButton label="More actions">
@@ -148,9 +152,16 @@ export function ReceiptRecordPanel({
                 </ToolButton>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="start" className="w-48">
-                <DropdownMenuItem onSelect={sync}>
-                  Sync to Tally
-                </DropdownMenuItem>
+                {mapHref && (
+                  <DropdownMenuItem onSelect={() => router.push(mapHref)}>
+                    Show on map
+                  </DropdownMenuItem>
+                )}
+                {syncable && (
+                  <DropdownMenuItem onSelect={sync}>
+                    Sync to Tally
+                  </DropdownMenuItem>
+                )}
               </DropdownMenuContent>
             </DropdownMenu>
           )}

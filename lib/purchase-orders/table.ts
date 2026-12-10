@@ -14,6 +14,7 @@ import type { ColumnSize, Sizes } from "@/lib/table/column-sizing"
 import type { LineLink } from "./links"
 import {
   isTracked,
+  orderLines,
   progressOf,
   statusOf,
   vendorName,
@@ -188,6 +189,12 @@ export function matchesOrder(
   const part = filters.poNo.trim().toLowerCase()
   if (part && !po.poNo.toLowerCase().includes(part)) return false
   if (!inRange(po.expectedDate, filters.expectedDate)) return false
+  if (!inRange(po.poDate, filters.poDate)) return false
+  if (
+    filters.item.length &&
+    !orderLines(po.order).some((line) => filters.item.includes(line.itemId))
+  )
+    return false
   const status = statusOf(po, links)
   // Cancelled reads as Closed, so the one Closed option takes it too.
   const listed = status === "cancelled" ? "short-closed" : status

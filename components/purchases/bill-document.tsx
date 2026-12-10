@@ -13,7 +13,7 @@ import {
   ledgers as ledgerMasters,
   vendors,
 } from "@/lib/purchase-voucher/masters"
-import type { PurchaseBill } from "@/lib/purchases/bills"
+import type { BillFile, PurchaseBill } from "@/lib/purchases/bills"
 import { computeTotals } from "@/lib/purchase-voucher/totals"
 import type { PurchaseVoucher } from "@/lib/purchase-voucher/schema"
 import {
@@ -33,6 +33,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { reviewState } from "@/lib/purchases/table"
+import { OrderPaper } from "@/components/voucher-desk/order-paper"
 import { DotLabel, REVIEW } from "./statuses"
 
 /** An A4 page at 72 dpi. */
@@ -53,6 +54,40 @@ type Mode = "fit-width" | "fit-page" | "level"
  * file from the documents endpoint instead.
  */
 export function BillDocument({ bill }: { bill: PurchaseBill }) {
+  const status =
+    bill.status === "approved"
+      ? { label: "Approved", tone: "success" as const }
+      : REVIEW[reviewState(bill)]
+  return (
+    <DocumentViewer name={bill.file?.name} status={status}>
+      {bill.file?.url ? (
+        <UploadedFile file={bill.file} />
+      ) : bill.status === "failed" ? (
+        <BlurredPhoto />
+      ) : bill.paper && bill.paper.kind !== "bill" ? (
+        // Came in as an order and was posted as a bill: still that paper.
+        <OrderPaper paper={bill.paper} />
+      ) : (
+        <InvoicePage voucher={bill.voucher as PurchaseVoucher} />
+      )}
+    </DocumentViewer>
+  )
+}
+
+/**
+ * The viewer itself, for any document: name, status, zoom and full screen
+ * over an A4 page. Voucher Desk shows purchase and customer orders in it.
+ */
+export function DocumentViewer({
+  name,
+  status,
+  children,
+}: {
+  name?: string
+  status: { label: string; tone: React.ComponentProps<typeof DotLabel>["tone"] }
+  /** The page, drawn at A4 width. */
+  children: React.ReactNode
+}) {
   const [mode, setMode] = React.useState<Mode>("fit-width")
   const [level, setLevel] = React.useState(1)
   const [fit, setFit] = React.useState({ width: 1, page: 1 })
@@ -111,11 +146,6 @@ export function BillDocument({ bill }: { bill: PurchaseBill }) {
     if (next != null) setZoom(next)
   }
 
-  const status =
-    bill.status === "approved"
-      ? { label: "Approved", tone: "success" as const }
-      : REVIEW[reviewState(bill)]
-
   return (
     <section
       aria-label="Bill document"
@@ -128,9 +158,9 @@ export function BillDocument({ bill }: { bill: PurchaseBill }) {
         <header className="flex shrink-0 items-center gap-3 px-4 py-3">
           <h2
             className="min-w-0 flex-[0_1_auto] truncate text-label-small tracking-[0.1em] text-label uppercase"
-            title={bill.file?.name}
+            title={name}
           >
-            {bill.file?.name ?? "No document"}
+            {name ?? "No document"}
           </h2>
           <span className="mr-auto shrink-0">
             <DotLabel tone={status.tone}>{status.label}</DotLabel>
@@ -217,11 +247,7 @@ export function BillDocument({ bill }: { bill: PurchaseBill }) {
               className="origin-top-left overflow-hidden rounded-sm shadow-overlay"
               style={{ width: PAGE_WIDTH, transform: `scale(${scale})` }}
             >
-              {bill.status === "failed" ? (
-                <BlurredPhoto />
-              ) : (
-                <InvoicePage voucher={bill.voucher as PurchaseVoucher} />
-              )}
+              {children}
             </div>
           </div>
         </div>
@@ -260,33 +286,41 @@ function ViewerAction({
 
 const money = (value: number) => formatINR(value).replace("₹", "")
 
-function InvoicePage({ voucher }: { voucher: PurchaseVoucher }) {
+export function InvoicePage({ voucher }: { voucher: PurchaseVoucher }) {
   const vendor = vendors.find((v) => v.value === voucher.vendorId)
   const address = vendor?.addresses.find(
     (a) => a.id === voucher.billingAddressId
   )
+  // A vendor not in the masters yet prints as the bill named it.
+  const vendorLabel = vendor?.label ?? voucher.newVendor?.name
+  const newAddress = voucher.newVendor
+    ? [voucher.newVendor.address, voucher.newVendor.pincode]
+        .filter(Boolean)
+        .join(" ")
+    : ""
   const branch = branches.find((b) => b.value === voucher.branchId)
   const totals = computeTotals(voucher)
   const lines = [
     ...(voucher.mode === "item" ? voucher.items : []).map((line) => {
       const item = itemMasters.find((i) => i.value === line.itemId)
       return {
-        description: [item?.label, line.description]
+        description: [item?.label ?? line.newItem?.name, line.description]
           .filter(Boolean)
           .join(" · "),
         hsn: line.hsn,
         qty: line.qty
-          ? `${Number(line.qty).toLocaleString("en-IN")} ${item?.unit ?? ""}`
+          ? `${Number(line.qty).toLocaleString("en-IN")} ${item?.unit ?? line.newItem?.unit ?? ""}`
           : "",
         rate: line.rate ? money(Number(line.rate)) : "",
         amount: Number(line.amount) || 0,
       }
     }),
     ...voucher.ledgers
-      .filter((line) => line.ledgerId)
+      .filter((line) => line.ledgerId || line.newLedger)
       .map((line) => ({
         description: [
-          ledgerMasters.find((l) => l.value === line.ledgerId)?.label,
+          ledgerMasters.find((l) => l.value === line.ledgerId)?.label ??
+            line.newLedger?.name,
           line.description,
         ]
           .filter(Boolean)
@@ -309,12 +343,16 @@ function InvoicePage({ voucher }: { voucher: PurchaseVoucher }) {
       <header className="flex items-start justify-between border-b border-[#d4d4d4] pb-4">
         <div className="flex flex-col gap-1">
           <p className="text-[17px] font-semibold tracking-tight">
-            {vendor?.label ?? "—"}
+            {vendorLabel ?? "—"}
           </p>
-          {address && (
-            <p className="max-w-64 text-[#555]">{formatAddress(address)}</p>
+          {(address || newAddress) && (
+            <p className="max-w-64 text-[#555]">
+              {address ? formatAddress(address) : newAddress}
+            </p>
           )}
-          {vendor?.gstin && <p>GSTIN: {vendor.gstin}</p>}
+          {(vendor?.gstin ?? (voucher.newVendor && voucher.gstin)) && (
+            <p>GSTIN: {vendor?.gstin ?? voucher.gstin}</p>
+          )}
         </div>
         <div className="flex flex-col items-end gap-1 text-right">
           <p className="text-[13px] font-semibold tracking-[0.12em]">
@@ -391,7 +429,7 @@ function InvoicePage({ voucher }: { voucher: PurchaseVoucher }) {
           payments made after the due date.
         </p>
         <p className="text-right">
-          For {vendor?.label}
+          For {vendorLabel}
           <br />
           <br />
           Authorised signatory
@@ -402,6 +440,20 @@ function InvoicePage({ voucher }: { voucher: PurchaseVoucher }) {
 }
 
 /** A phone photo of a bill, too soft to read. */
+/** The file someone uploaded, at A4 width: a PDF in the browser's viewer. */
+function UploadedFile({ file }: { file: BillFile }) {
+  return /\.pdf$/i.test(file.name) ? (
+    <iframe
+      title={file.name}
+      src={`${file.url}#toolbar=0&navpanes=0&view=FitH`}
+      className="block h-[842px] w-[595px] border-0 bg-white"
+    />
+  ) : (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img src={file.url} alt={file.name} className="block w-[595px] bg-white" />
+  )
+}
+
 function BlurredPhoto() {
   return (
     <div className="min-h-[842px] overflow-hidden bg-[#3a3a3a] p-6">

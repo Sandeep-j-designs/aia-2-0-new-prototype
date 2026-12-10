@@ -34,6 +34,8 @@ import { MastersProvider } from "@/components/purchase-voucher/masters-provider"
 import { PurchaseVoucherForm } from "@/components/purchase-voucher/purchase-voucher-form"
 import {
   DifferencesDialog,
+  LineOrderCell,
+  LineQtyAllowance,
   OrderMatchCard,
   resolveMatch,
   withMatch,
@@ -41,6 +43,13 @@ import {
 } from "@/components/purchase-orders/order-match-card"
 import { useOrders } from "@/components/purchase-orders/orders-provider"
 import { useCan, useCannotSay } from "@/components/rbac/role-provider"
+import { REASON } from "@/lib/voucher-desk/documents"
+import { useDesk } from "@/components/voucher-desk/desk-provider"
+import {
+  DeskPager,
+  PostAs,
+  useNextInQueue,
+} from "@/components/voucher-desk/review-header"
 import { BillDocument } from "./bill-document"
 import { useBills } from "./bills-provider"
 
@@ -68,6 +77,8 @@ export function VoucherScreen({ id }: { id: string }) {
   const params = useSearchParams()
   const store = useBills()
   const orders = useOrders()
+  const desk = useDesk()
+  const nextInDesk = useNextInQueue(`bill:${id}`)
   const mayApprove = useCan("purchase.edit")
   const cannot = useCannotSay()
   // A bill with differences from its order, waiting on one more look.
@@ -81,12 +92,19 @@ export function VoucherScreen({ id }: { id: string }) {
   const bill = frozen ?? store.get(id)
   const from =
     params.get("from") ?? (bill?.status === "approved" ? "all" : "review")
-  const back = from === "all" ? "/purchases" : `/purchases?tab=${from}`
+  // Opened from Voucher Desk: its queue, its pager, back to it.
+  const inDesk = from === "desk"
+  const back = inDesk
+    ? "/inbox?tab=review"
+    : from === "all"
+      ? "/purchases"
+      : `/purchases?tab=${from}`
 
   if (!bill || bill.status === "deleted")
     return (
       <Gone
         back={back}
+        desk={inDesk}
         title="This bill isn't here any more"
         description="It may have been deleted. Purchases lists every bill that's still open or posted."
       />
@@ -96,8 +114,13 @@ export function VoucherScreen({ id }: { id: string }) {
     return (
       <Gone
         back={back}
+        desk={inDesk}
         title="Still reading this bill"
-        description="It opens for review as soon as it's read, usually in a few seconds."
+        description={
+          bill.file?.blob
+            ? "It opens for review as soon as it's read, usually within half a minute."
+            : "It opens for review as soon as it's read, usually in a few seconds."
+        }
         busy
       />
     )
@@ -107,6 +130,12 @@ export function VoucherScreen({ id }: { id: string }) {
   const position = queue.findIndex((b) => b.id === bill.id)
   const goTo = (target?: PurchaseBill) =>
     router.push(target ? `/purchase-vouchers/${target.id}?from=${from}` : back)
+  // The next document to look at; in the desk it may be an order.
+  const goNext = (fallback?: PurchaseBill) => {
+    if (!inDesk) return goTo(fallback)
+    const next = nextInDesk()
+    router.push(next ? next.href : back)
+  }
 
   const remove = () => {
     // The next bill to look at, worked out before this one leaves the queue.
@@ -116,7 +145,7 @@ export function VoucherScreen({ id }: { id: string }) {
     setFrozen(bill)
     store.remove([bill.id])
     toast(`Deleted ${bill.voucherNo || bill.file?.name}`, { closeButton: true })
-    goTo(next)
+    goNext(next)
   }
 
   // A posted bill reads as a record beside All bills now; an old link to its
@@ -131,17 +160,16 @@ export function VoucherScreen({ id }: { id: string }) {
     orders.linkBill(
       { id: bill!.id, voucherNo: linked.voucherNo, date: linked.billDate },
       linked,
-      linked.orderId,
       match.pairs
     )
     setPending(null)
     toast.success(`${voucher.voucherNo} approved`, {
       description: match.po
-        ? `Linked to ${match.po.poNo}. Ready to sync to Tally.`
+        ? `Linked to ${match.orders.map((o) => o.poNo).join(", ")}. Ready to sync to Tally.`
         : "Unordered purchase. Ready to sync to Tally.",
       closeButton: true,
     })
-    goTo(next && next.id !== bill!.id ? next : undefined)
+    goNext(next && next.id !== bill!.id ? next : undefined)
   }
 
   const state = reviewState(bill)
@@ -170,8 +198,9 @@ export function VoucherScreen({ id }: { id: string }) {
         <CircleAlertIcon />
         <AlertTitle>We couldn&apos;t read this bill</AlertTitle>
         <AlertDescription>
-          The photo is too blurred. Fill the voucher in from the document, or
-          read it again from a clearer copy.
+          {bill.readError
+            ? `${bill.readError} Fill the voucher in from the document, or read it again.`
+            : "The photo is too blurred. Fill the voucher in from the document, or read it again from a clearer copy."}
         </AlertDescription>
         <AlertAction>
           <Button
@@ -193,53 +222,79 @@ export function VoucherScreen({ id }: { id: string }) {
         key={`${bill.id}-${bill.status}`}
         defaultValues={bill.voucher}
         title="Purchase Voucher"
+        heading={
+          inDesk ? (
+            <PostAs
+              rowKey={`bill:${bill.id}`}
+              kind="purchase"
+              reason={REASON.purchase}
+            />
+          ) : undefined
+        }
         detail={bill.voucherNo}
         backHref={back}
+        backLabel={inDesk ? "Back to Voucher Desk" : undefined}
         banner={banner}
         document={<BillDocument bill={bill} />}
-        submitLabel={queue.length > 1 ? "Approve & Next" : "Approve"}
+        submitLabel={
+          (inDesk ? desk.queue.length : queue.length) > 1
+            ? "Approve & Next"
+            : "Approve"
+        }
         submitBlocked={mayApprove ? undefined : cannot("approve bills")}
         actions={
-          position >= 0 && (
-            // One object, as in AIA 2.0's review bar: the position is what you
-            // read, the arrows what you reach for; the list it walks is named
-            // so two doors never read as two queues.
-            <div className="mr-2 flex items-center gap-1">
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                aria-label="Previous bill"
-                className="text-icon hover:text-foreground disabled:opacity-40"
-                disabled={position <= 0}
-                onClick={() => goTo(queue[position - 1])}
-              >
-                <ChevronLeftIcon />
-              </Button>
-              <span className="text-body-small-strong whitespace-nowrap text-foreground tabular-nums">
-                Bills {position + 1} of {queue.length}
-                <span className="font-normal text-label">
-                  {" · "}Purchases › {LIST_NAMES[from] ?? "Needs review"}
+          inDesk ? (
+            <DeskPager rowKey={`bill:${bill.id}`} />
+          ) : (
+            position >= 0 && (
+              // One object, as in AIA 2.0's review bar: the position is what you
+              // read, the arrows what you reach for; the list it walks is named
+              // so two doors never read as two queues.
+              <div className="mr-2 flex items-center gap-1">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label="Previous bill"
+                  className="text-icon hover:text-foreground disabled:opacity-40"
+                  disabled={position <= 0}
+                  onClick={() => goTo(queue[position - 1])}
+                >
+                  <ChevronLeftIcon />
+                </Button>
+                <span className="text-body-small-strong whitespace-nowrap text-foreground tabular-nums">
+                  Bills {position + 1} of {queue.length}
+                  <span className="font-normal text-label">
+                    {" · "}Purchases › {LIST_NAMES[from] ?? "Needs review"}
+                  </span>
                 </span>
-              </span>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                aria-label="Next bill"
-                className="text-icon hover:text-foreground disabled:opacity-40"
-                disabled={position >= queue.length - 1}
-                onClick={() => goTo(queue[position + 1])}
-              >
-                <ChevronRightIcon />
-              </Button>
-            </div>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label="Next bill"
+                  className="text-icon hover:text-foreground disabled:opacity-40"
+                  disabled={position >= queue.length - 1}
+                  onClick={() => goTo(queue[position + 1])}
+                >
+                  <ChevronRightIcon />
+                </Button>
+              </div>
+            )
           )
         }
         onDelete={remove}
         deleteTitle={`Delete ${bill.file?.name ?? bill.voucherNo}?`}
-        deleteDescription="It's removed from Purchases. This can't be undone."
+        deleteDescription={
+          inDesk
+            ? "It's removed from Voucher Desk and Purchases. This can't be undone."
+            : "It's removed from Purchases. This can't be undone."
+        }
         matching={<OrderMatchCard billId={bill.id} />}
+        qtyAllowance={(index) => (
+          <LineQtyAllowance index={index} billId={bill.id} />
+        )}
+        orderCell={(index) => <LineOrderCell index={index} billId={bill.id} />}
         onSubmit={(voucher) => {
           if (state === "duplicate" && voucher.invoiceNo === bill.invoiceNo) {
             toast.error("Held as a possible duplicate", {
@@ -273,11 +328,13 @@ function ToRecord({ id }: { id: string }) {
 
 function Gone({
   back,
+  desk,
   title,
   description,
   busy,
 }: {
   back: string
+  desk?: boolean
   title: string
   description: string
   busy?: boolean
@@ -291,7 +348,9 @@ function Gone({
       </EmptyHeader>
       <EmptyContent>
         <Button variant="outline" asChild>
-          <Link href={back}>Back to Purchases</Link>
+          <Link href={back}>
+            {desk ? "Back to Voucher Desk" : "Back to Purchases"}
+          </Link>
         </Button>
       </EmptyContent>
     </Empty>

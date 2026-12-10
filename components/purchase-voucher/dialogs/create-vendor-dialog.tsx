@@ -43,6 +43,8 @@ type CreateVendorDialogProps = {
   onCreated: (vendor: Vendor) => void
   /** Prefills the name, e.g. with what was typed in the vendor search. */
   defaultName?: string
+  /** Prefills more of the master, e.g. with what was read from a bill. */
+  defaults?: Partial<VendorMaster>
   /** "Customer" on the sales side; the master has the same shape. */
   noun?: string
 }
@@ -52,6 +54,7 @@ export function CreateVendorDialog({
   onOpenChange,
   onCreated,
   defaultName = "",
+  defaults,
   noun = "Vendor",
 }: CreateVendorDialogProps) {
   return (
@@ -66,6 +69,7 @@ export function CreateVendorDialog({
         {/* Mounted only while open, so every visit starts empty. */}
         <CreateVendorForm
           defaultName={defaultName}
+          defaults={defaults}
           onCreated={(vendor) => {
             onCreated(vendor)
             onOpenChange(false)
@@ -78,15 +82,17 @@ export function CreateVendorDialog({
 
 function CreateVendorForm({
   defaultName,
+  defaults,
   onCreated,
 }: {
   defaultName: string
+  defaults?: Partial<VendorMaster>
   onCreated: (vendor: Vendor) => void
 }) {
   const { addVendor } = useMasters()
   const form = useForm<VendorMaster>({
     resolver: zodResolver(vendorMasterSchema),
-    defaultValues: { ...emptyVendorMaster, name: defaultName },
+    defaultValues: { ...emptyVendorMaster, name: defaultName, ...defaults },
   })
   const { control } = form
 

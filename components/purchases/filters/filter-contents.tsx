@@ -4,7 +4,7 @@ import * as React from "react"
 
 import { cn } from "@/lib/utils"
 import { formatINR } from "@/lib/format"
-import { vendors } from "@/lib/purchase-voucher/masters"
+import { items, vendors } from "@/lib/purchase-voucher/masters"
 import { customers } from "@/lib/sales-orders/masters"
 import {
   clearFilter,
@@ -44,6 +44,8 @@ export const FILTER_LABEL: Record<FilterId, string> = {
   lastEditedAt: "Last edited at",
   poNo: "PO no.",
   expectedDate: "Delivery by",
+  item: "Item",
+  poDate: "Period",
   orderStatus: "Status",
   poStatus: "Status",
   received: "Received",
@@ -97,6 +99,10 @@ export function filterSummary(filters: Filters, id: FilterId) {
       return names(filters.vendor, vendors)
     case "customer":
       return names(filters.customer, customers)
+    case "item":
+      return names(filters.item, items)
+    case "poDate":
+      return describeRange(filters.poDate!)
     case "voucherDate":
     case "billDate":
     case "dueDate":
@@ -170,6 +176,26 @@ export function FilterContent({
           value={filters.vendor}
           onChange={(value) => set("vendor", value)}
           searchable
+        />
+      )
+    case "item":
+      return (
+        <Checklist
+          showClear={!live}
+          options={items}
+          value={filters.item}
+          onChange={(value) => set("item", value)}
+          searchable
+          noun="items"
+        />
+      )
+    case "poDate":
+      return (
+        <PeriodPicker
+          value={filters.poDate}
+          onChange={(range) => set("poDate", range)}
+          live={live}
+          onDone={onDone}
         />
       )
     case "customer":

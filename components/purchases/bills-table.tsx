@@ -240,7 +240,9 @@ function BillRow({
             onChange={(vendorId) => onEdit({ vendorId })}
             onDone={onEditDone}
             fallback={
-              bill.status === "extracting" ? bill.file?.name : undefined
+              bill.status === "extracting"
+                ? bill.file?.name
+                : bill.voucher.newVendor?.name
             }
           />
         )

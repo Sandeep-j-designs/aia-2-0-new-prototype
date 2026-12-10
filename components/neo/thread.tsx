@@ -5,7 +5,9 @@ import React, {
   useRef,
   useState,
 } from "react"
-import { ArrowDown, NeoStar } from "@/components/neo/icons"
+import { ArrowDown } from "@/components/neo/icons"
+import { neoStateFor } from "@/lib/neo/mark-state"
+import { NeoMark } from "./neo-mark"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { useNeo } from "@/components/neo/provider"
 import type { NeoRuntime } from "./use-neo-runtime"
@@ -79,17 +81,6 @@ const sourcesOf = (messages: NeoMessage[]): NeoRef[] => {
   })
   return [...out.values()]
 }
-
-/** Neo's star, breathing while it works — the chat apps' "still here". */
-export const NeoGlyph = ({ working }: { working?: boolean }) => (
-  <NeoStar
-    aria-hidden
-    className={cn(
-      "h-5 w-5 flex-none text-brand",
-      working && "neo-breathe motion-reduce:animate-none"
-    )}
-  />
-)
 
 type Props = {
   variant: "page" | "panel"
@@ -230,6 +221,26 @@ export const Thread = ({ variant, onPrompt }: Props) => {
                       onVersion={(n) => neo.switchVersion(t.user!.id, n)}
                     />
                   )}
+                  {(running || t.neo.length > 0) && (
+                    <div className="flex items-center gap-1.5 text-body-small font-semibold text-subtle">
+                      <NeoMark
+                        className="size-14"
+                        state={neoStateFor({
+                          running,
+                          paused: neo.paused,
+                          waiting,
+                          status: tail?.stopped
+                            ? "stopped"
+                            : neo.runs.find((r) => r.id === t.neo[0]?.runId)
+                                ?.status,
+                          step: tail?.steps?.findLast(
+                            (s) => s.status === "running"
+                          ),
+                        })}
+                      />
+                      Neo
+                    </div>
+                  )}
                   {segments(t.neo).map((seg) =>
                     Array.isArray(seg) ? (
                       <DocStrip
@@ -312,11 +323,6 @@ export const Thread = ({ variant, onPrompt }: Props) => {
                             : "opacity-0 group-hover/turn:opacity-100 focus-within:opacity-100"
                         )}
                       >
-                        {last && (
-                          <span className="grid h-7 w-7 place-items-center">
-                            <NeoGlyph />
-                          </span>
-                        )}
                         <TurnActions
                           messages={t.neo}
                           rated={rated}
