@@ -1,8 +1,14 @@
 import type { Metadata } from "next"
 
 import { ReceiptScreen } from "@/components/purchase-orders/receipt-screen"
+import { seedProcurement } from "@/lib/purchase-orders/orders"
 
 export const metadata: Metadata = { title: "Record Receipt" }
+
+// The static GitHub Pages build pre-renders the seeded orders.
+export function generateStaticParams() {
+  return seedProcurement().orders.map(({ id }) => ({ id }))
+}
 
 export default async function RecordReceiptPage({
   params,

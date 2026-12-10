@@ -38,7 +38,7 @@ export type { NeoState } from "@/lib/neo/mark-state"
 export type NeoPose = "ready" | "thinking" | "review" | "answered"
 const POSES: NeoPose[] = ["ready", "thinking", "review", "answered"]
 const SRC = (pose: NeoPose, kind: "head" | "body" | "front" | "visor") =>
-  `/neo/character/${pose}-${kind}.webp`
+  `${process.env.NEXT_PUBLIC_BASE_PATH}/neo/character/${pose}-${kind}.webp`
 
 /** Where each head meets its body, in the renders' 384-unit space. */
 const NECK: Record<NeoPose, [number, number]> = {

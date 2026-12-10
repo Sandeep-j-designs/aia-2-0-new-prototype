@@ -58,7 +58,7 @@ function TopBar() {
       <div className="dark flex items-center gap-2">
         {/* The brand mark, not an icon: white in every theme. */}
         <Image
-          src="/purchases/logo.svg"
+          src={`${process.env.NEXT_PUBLIC_BASE_PATH}/purchases/logo.svg`}
           alt=""
           aria-hidden
           width={21.0835}
